@@ -11,6 +11,7 @@ object Links {
     val home: Uri get() = Config.baseUri
     val happeningNow: Uri get() = page("highlights")
     val briefing: Uri get() = page("briefing")
+    val bookmarks: Uri get() = page("bookmarks")
 
     // Opens with the search field ready to type in.
     val search: Uri
