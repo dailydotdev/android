@@ -36,7 +36,6 @@ class MemberSync(private val context: Context) {
     }
 
     private suspend fun sync() {
-        step { SavedPosts.publish(context, orEmpty(emptyList()) { SavedPosts.load() }) }
         step { WidgetSync.publish(context, orEmpty(WidgetSync.signedOut) { WidgetSync.load() }) }
     }
 
