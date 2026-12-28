@@ -35,9 +35,22 @@ Debug builds trust certificates installed on the device, so a local webapp can u
 `res/raw/bridge.js` puts `window.DailyAndroid` on our own pages, never on an article's. The webapp side is `packages/shared/src/lib/nativeBridge.ts` in the `apps` repo.
 
 - The page calls `DailyAndroid.postMessage(name, json)`, and asks `DailyAndroid.supports(name)` first.
-- The app answers with events on `window`: `reading-state`, `reading-scroll`, `reading-link`, `native-auth`, `session-handoff`, `push-state`, `push-subscribe`.
+- The app answers with events on `window`: `reading-state`, `reading-scroll`, `reading-link`, `native-auth`, `session-handoff`, `push-state`, `push-subscribe`, `brief-audio-state`.
 
 Before version 26 this was a Trusted Web Activity, a Chrome window without a bridge, and members still use it. So the webapp must decide by the bridge (`isAndroidNative`), never by `?android=true`, which both send.
+
+## Briefings out loud
+
+`BriefPlayer.kt` reads a briefing with the phone's text-to-speech engine (`Speech.kt`), and goes on with the phone locked (`BriefService.kt`). Android's speech can't be paused, so each passage is written to a sound file first and played from there. The page only gets its Listen button on a phone with an engine.
+
+To try it on a debug build without a briefing, open the app and run:
+
+```
+adb logcat -s DailyBrief
+adb shell am broadcast -n dev.daily/.BriefReceiver -a play
+```
+
+`pause`, `resume` and `state` work the same way. With `play`, `--es id other` replaces the brief and `--ez german true` reads a German one.
 
 ## Signing in through the browser
 
@@ -55,6 +68,7 @@ adb shell pm set-app-links --package dev.daily 1 daily.dev
 
 - **Google sign-in**: an Android OAuth client for `dev.daily` with the SHA-1 of every key the app is signed with (Play App Signing, upload, debug), in the Google Cloud project of `GOOGLE_SERVER_CLIENT_ID`. Without it Google falls back to the browser.
 - **Push**: Firebase (FCM v1) credentials for Android on the OneSignal app `ONESIGNAL_APP_ID`. iOS uses the same app.
+- **Briefings out loud**: Play Console asks what the `mediaPlayback` foreground service is for (App content, Foreground service permissions).
 - **Links**: the Play App Signing fingerprint in https://daily.dev/.well-known/assetlinks.json.
 
 ## Is a version healthy?

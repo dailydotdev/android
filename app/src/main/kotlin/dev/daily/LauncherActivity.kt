@@ -62,6 +62,7 @@ class LauncherActivity : ComponentActivity() {
     private val prefs get() = (application as DailyApplication).prefs
     val report get() = (application as DailyApplication).report
     private val memberSync get() = (application as DailyApplication).memberSync
+    private val brief get() = (application as DailyApplication).brief
     private val handoff by lazy { Handoff(prefs) }
     private val nativeAuth by lazy { NativeAuth(this) }
     private val files by lazy { FileSaver(applicationContext) }
@@ -138,6 +139,7 @@ class LauncherActivity : ComponentActivity() {
         buildViews()
         setContentView(root)
         addContentView(cover, match())
+        brief.onState = onBriefState
 
         onBackPressedDispatcher.addCallback(this) { goBack() }
 
@@ -229,6 +231,8 @@ class LauncherActivity : ComponentActivity() {
         popup?.close()
         reading.close()
         root.removeCallbacks(giveUp)
+        // Goes on playing; another screen may listen by now.
+        if (brief.onState === onBriefState) brief.onState = null
         shell.destroy()
         super.onDestroy()
     }
@@ -658,6 +662,7 @@ class LauncherActivity : ComponentActivity() {
             }
             "push-subscribe" -> lifecycleScope.launch { dispatch("push-subscribe", Push.turnOn(report)) }
             "push-unsubscribe" -> Push.turnOff(prefs)
+            "brief-audio" -> body?.let(brief::handle)
             "page-look" -> body?.let(::onPageLook)
             "share" -> body?.let(::share)
             "save-file" -> body?.let(::saveFile)
@@ -676,6 +681,13 @@ class LauncherActivity : ComponentActivity() {
         val json = JSONArray().put(detail ?: JSONObject.NULL).toString()
         runInShell(
             "window.dispatchEvent(new CustomEvent(${JSONObject.quote(event)}, { detail: $json[0] }))",
+        )
+    }
+
+    private val onBriefState = { state: BriefPlayer.State ->
+        dispatch(
+            "brief-audio-state",
+            JSONObject().put("id", state.id ?: JSONObject.NULL).put("isPlaying", state.isPlaying),
         )
     }
 
