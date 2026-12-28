@@ -2,6 +2,7 @@ package dev.daily
 
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -754,7 +755,11 @@ class LauncherActivity : ComponentActivity() {
             .putExtra(Intent.EXTRA_TEXT, text.joinToString("\n"))
         body.optString("title").takeIf(String::isNotBlank)
             ?.let { send.putExtra(Intent.EXTRA_TITLE, it).putExtra(Intent.EXTRA_SUBJECT, it) }
-        startActivity(Intent.createChooser(send, null))
+        // It is from daily.dev already.
+        val ourselves = arrayOf(ComponentName(this, ShareActivity::class.java))
+        startActivity(
+            Intent.createChooser(send, null).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, ourselves),
+        )
     }
 
     private fun saveFile(body: JSONObject) {

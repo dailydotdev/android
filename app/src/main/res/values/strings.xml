@@ -19,6 +19,27 @@
     <string name="briefing">Briefing</string>
     <string name="tile_search">Search daily.dev</string>
 
+    <string name="share_title">Share to daily.dev</string>
+    <string name="share_save">Save to bookmarks</string>
+    <string name="share_post">Post to a squad</string>
+    <string name="share_only_known">Only links that are already on daily.dev can be bookmarked.</string>
+    <string name="share_saving">Saving to bookmarks</string>
+    <string name="share_saved">Bookmarked</string>
+    <string name="share_saved_message">The link you shared is in your bookmarks.</string>
+    <string name="share_view_bookmarks">View bookmarks</string>
+    <string name="share_done">Done</string>
+    <string name="share_unknown">Not on daily.dev yet</string>
+    <string name="share_unknown_message">You can only bookmark links that are on daily.dev. Want to post this one to a squad?</string>
+    <string name="share_post_it">Post it</string>
+    <string name="share_not_now">Not now</string>
+    <string name="share_signed_out">Log in to save this link</string>
+    <string name="share_signed_out_message">Log in to daily.dev, then share the link again.</string>
+    <string name="share_open_app">Open daily.dev</string>
+    <string name="share_unreachable">Can\'t reach daily.dev</string>
+    <string name="share_no_link">There\'s no link here to share.</string>
+    <!-- When the sheet was closed before the save was done. -->
+    <string name="share_not_saved">Your link wasn\'t bookmarked. Share it again to see why.</string>
+
     <!-- What the member may call a page when asking the assistant for it. -->
     <string-array name="happening_now_names">
         <item>Happening Now</item>

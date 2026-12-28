@@ -107,6 +107,22 @@
             </intent-filter>
         </activity>
 
+        <!-- In the system share sheet. With no affinity it never opens on top
+             of our own task, and it is over once left for another app. -->
+        <activity
+            android:name=".ShareActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Daily.Share">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".HappeningNowTile"
             android:exported="true"

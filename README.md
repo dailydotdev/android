@@ -39,6 +39,14 @@ Debug builds trust certificates installed on the device, so a local webapp can u
 
 Before version 26 this was a Trusted Web Activity, a Chrome window without a bridge, and members still use it. So the webapp must decide by the bridge (`isAndroidNative`), never by `?android=true`, which both send.
 
+## Sharing to the app
+
+`ShareActivity.kt` is daily.dev in the system share sheet. It bookmarks a link that is already on daily.dev, or opens the composer with it. To open it without another app:
+
+```
+adb shell "am start -n dev.daily/.ShareActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://example.com/?a=1&b=2'"
+```
+
 ## Signing in through the browser
 
 Some sign-ins only work in a real browser (GitHub), and members who update from the old app are signed in there. `Handoff.kt` opens `/android/handoff` in the browser, which returns a one-time code, and the page trades it for a session of the app's own. The page gets the code from the app, never from its address: anyone can make a link. The code is worthless without a secret the browser never sees.

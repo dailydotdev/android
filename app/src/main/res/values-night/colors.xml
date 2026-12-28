@@ -1,0 +1,5 @@
+<resources>
+    <color name="sheet_background">#1C1F26</color>
+    <color name="sheet_text">#FFFFFF</color>
+    <color name="sheet_text_secondary">#A8B3CF</color>
+</resources>
