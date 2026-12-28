@@ -483,6 +483,8 @@ class LauncherActivity : ComponentActivity() {
             isDrawn = true
             if (!didShellFail) {
                 showOffline(false)
+                // Signing out loads the page anew.
+                Push.forgetIfSignedOut()
             }
         }
 

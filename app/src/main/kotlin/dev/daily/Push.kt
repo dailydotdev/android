@@ -2,12 +2,14 @@ package dev.daily
 
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import androidx.core.net.toUri
 import com.onesignal.OneSignal
 import com.onesignal.notifications.INotificationClickEvent
 import com.onesignal.notifications.INotificationClickListener
 
 object Push : INotificationClickListener {
+    private const val TAG = "DailyPush"
     private const val STREAK_REMINDER_OFF = "streak_reminder_off"
     private const val STREAK_REMINDER_OFF_PATH = "notifications/streak-reminder/off"
 
@@ -57,6 +59,24 @@ object Push : INotificationClickListener {
             if (OneSignal.Notifications.permission) {
                 OneSignal.User.pushSubscription.optIn()
             }
+        }
+    }
+
+    // The member signed out. Their pushes, with what people wrote to them, go
+    // to their other devices only from now on, and those on the screen go too.
+    // Whether push is on stays as it is, for the next one to sign in.
+    fun forgetIfSignedOut() {
+        if (Session.isSignedIn()) {
+            return
+        }
+        try {
+            if (OneSignal.User.externalId.isEmpty()) {
+                return
+            }
+            OneSignal.logout()
+            OneSignal.Notifications.clearAllNotifications()
+        } catch (error: IllegalStateException) {
+            Log.i(TAG, "OneSignal did not start: ${error.message}")
         }
     }
 
