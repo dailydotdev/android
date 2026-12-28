@@ -36,6 +36,13 @@ object Config {
     fun isShell(uri: Uri): Boolean =
         uri.scheme?.lowercase() == "https" && uri.host?.lowercase() in shellHosts
 
+    // A push only opens a plain link to our own site: no user name, and no port
+    // other than a local webapp's.
+    fun isOwn(uri: Uri): Boolean = uri.scheme?.lowercase() == "https" &&
+        uri.encodedAuthority?.lowercase() in ownAuthorities
+
+    private val ownAuthorities = setOfNotNull("daily.dev", "app.daily.dev", baseUri.encodedAuthority)
+
     fun isApi(uri: Uri): Boolean {
         val host = uri.host?.lowercase() ?: return false
         return uri.scheme?.lowercase() == "https" &&

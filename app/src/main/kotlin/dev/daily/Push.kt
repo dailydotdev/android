@@ -2,12 +2,17 @@ package dev.daily
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.util.Log
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import com.onesignal.OneSignal
 import com.onesignal.notifications.INotificationClickEvent
 import com.onesignal.notifications.INotificationClickListener
+import org.json.JSONObject
 
 object Push : INotificationClickListener {
+    private const val TAG = "DailyPush"
     private const val STREAK_REMINDER_OFF = "streak_reminder_off"
     private const val STREAK_REMINDER_OFF_PATH = "notifications/streak-reminder/off"
 
@@ -19,6 +24,7 @@ object Push : INotificationClickListener {
 
     fun start(context: Context, prefs: Prefs) {
         appContext = context.applicationContext
+        PushChannel.create(context)
         OneSignal.initWithContext(context, BuildConfig.ONESIGNAL_APP_ID)
         // Below Android 13 no one is asked, and OneSignal would subscribe
         // everyone. Off until the member turns it on, or had it on before.
@@ -50,6 +56,10 @@ object Push : INotificationClickListener {
     }
 
     fun identify(userId: String, prefs: Prefs, report: Report) {
+        if (prefs.memberId != userId) {
+            Conversations.clear(appContext)
+            prefs.memberId = userId
+        }
         OneSignal.login(userId)
         if (prefs.shouldOptInToPush) {
             prefs.shouldOptInToPush = false
@@ -61,20 +71,42 @@ object Push : INotificationClickListener {
     }
 
     override fun onClick(event: INotificationClickEvent) {
-        if (event.result.actionId != STREAK_REMINDER_OFF) {
-            return
-        }
+        val actionId = event.result.actionId ?: return
+        val page = actionUrl(actionId, event.notification.additionalData) ?: return
         skippedLink = event.notification.launchURL
         skippedAt = System.currentTimeMillis()
-        val link = event.notification.additionalData?.optString("streakReminderOffUrl")
-            ?.takeIf(String::isNotEmpty)
-            ?: Config.baseUri.buildUpon().appendEncodedPath(STREAK_REMINDER_OFF_PATH).toString()
         appContext.startActivity(
             Intent(appContext, LinkActivity::class.java)
                 .setAction(Intent.ACTION_VIEW)
-                .setData(link.toUri())
+                .setData(page)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
+    }
+
+    // Buttons carry no link of their own. The API sends each one's in the push's
+    // data, by the button's id, so a new button needs no release of the app.
+    fun actionUrl(actionId: String, data: JSONObject?): Uri? {
+        ownPage(data?.optJSONObject("actionUrls")?.optString(actionId))?.let { return it }
+        // The streak button came before `actionUrls` and has a link of its own.
+        if (actionId != STREAK_REMINDER_OFF) {
+            return null
+        }
+        return ownPage(data?.optString("streakReminderOffUrl"))
+            ?: Config.baseUri.buildUpon().appendEncodedPath(STREAK_REMINDER_OFF_PATH).build()
+    }
+
+    private fun ownPage(link: String?): Uri? = link?.toUri()?.takeIf(Config::isOwn)
+
+    // Takes a push that was dealt with off the screen.
+    fun dismiss(context: Context, id: Int) {
+        try {
+            // Not just by its id: OneSignal also closes the stack the push was
+            // in, and would show the push again after a restart.
+            OneSignal.Notifications.removeNotification(id)
+        } catch (error: IllegalStateException) {
+            Log.i(TAG, "OneSignal did not start: ${error.message}")
+            NotificationManagerCompat.from(context).cancel(id)
+        }
     }
 
     fun shouldSkip(link: String): Boolean {

@@ -13,6 +13,9 @@ val debugBaseUrl = (findProperty("baseUrl") as String?) ?: "https://daily.dev/"
 // And native code against another API: `-PapiUrl=http://10.0.2.2:5000/`
 val debugApiUrl = (findProperty("apiUrl") as String?) ?: "https://api.daily.dev/"
 
+// And replies to direct messages through another chat server: `-PchatUrl=ws://10.0.2.2:5280/ws`
+val debugChatUrl = (findProperty("chatUrl") as String?) ?: "wss://chat.daily.dev/ws"
+
 android {
     namespace = "dev.daily"
     compileSdk = 36
@@ -26,6 +29,7 @@ android {
 
         buildConfigField("String", "BASE_URL", "\"https://daily.dev/\"")
         buildConfigField("String", "API_URL", "\"https://api.daily.dev/\"")
+        buildConfigField("String", "CHAT_URL", "\"wss://chat.daily.dev/ws\"")
         // The site's own client (GOOGLE_CLIENT_ID in daily-api), not the one in
         // google-services.json: the API turns down tokens made for any other.
         buildConfigField(
@@ -54,6 +58,7 @@ android {
         debug {
             buildConfigField("String", "BASE_URL", "\"$debugBaseUrl\"")
             buildConfigField("String", "API_URL", "\"$debugApiUrl\"")
+            buildConfigField("String", "CHAT_URL", "\"$debugChatUrl\"")
         }
         release {
             isMinifyEnabled = true
@@ -96,6 +101,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.4")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation("androidx.webkit:webkit:1.14.0")
+    // The newest OneSignal allows, which shows every push through it.
+    //noinspection GradleDependency
+    implementation("androidx.work:work-runtime-ktx:2.8.1")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 
     implementation(platform("com.google.firebase:firebase-bom:34.3.0"))
@@ -104,8 +112,15 @@ dependencies {
     implementation("com.facebook.android:facebook-core:18.1.3")
     implementation("com.facebook.android:facebook-applinks:18.1.3")
     implementation("com.onesignal:OneSignal:5.4.0")
+    // For the chat server's WebSocket. Newer ones need compileSdk 37.
+    //noinspection NewerVersionAvailable
+    implementation("com.squareup.okhttp3:okhttp:5.3.2")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16")
     testImplementation("androidx.test:core-ktx:1.7.0")
+    //noinspection GradleDependency
+    testImplementation("androidx.work:work-testing:2.8.1")
+    //noinspection NewerVersionAvailable
+    testImplementation("com.squareup.okhttp3:mockwebserver3:5.3.2")
 }

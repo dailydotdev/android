@@ -43,6 +43,7 @@ class MemberSync(private val context: Context) {
     private suspend fun <T> orEmpty(empty: T, load: suspend () -> T): T = try {
         load()
     } catch (_: ReaderApi.Failure.SignedOut) {
+        Conversations.clear(context)
         empty
     }
 

@@ -49,6 +49,10 @@
             android:name="android.webkit.WebView.MetricsOptOut"
             android:value="true" />
 
+        <meta-data
+            android:name="com.onesignal.NotificationServiceExtension"
+            android:value="dev.daily.PushService" />
+
         <!-- The name of the old app's launcher activity: icons already on a
              home screen point at it and vanish if it changes. -->
         <activity
@@ -128,6 +132,10 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <receiver
+            android:name=".PushActionReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".UpdateReceiver"
