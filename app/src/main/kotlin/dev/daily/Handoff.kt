@@ -15,11 +15,18 @@ class Handoff(
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     sealed interface Purpose {
+        // What reports call it.
+        val label: String
+
         // The old app's session, once, after the update.
-        data object Migration : Purpose
+        data object Migration : Purpose {
+            override val label = "update"
+        }
 
         // A sign-in the page is waiting for.
-        data class SignIn(val provider: String) : Purpose
+        data class SignIn(val provider: String) : Purpose {
+            override val label get() = provider
+        }
     }
 
     data class Result(
@@ -51,7 +58,9 @@ class Handoff(
             .build()
     }
 
-    val isPending: Boolean get() = prefs.pendingHandoff != null
+    val isPending: Boolean get() = pendingPurpose != null
+
+    val pendingPurpose: Purpose? get() = prefs.pendingHandoff?.let { purposeOf(JSONObject(it)) }
 
     fun isReturn(uri: Uri): Boolean = Config.isShell(uri) && uri.path == RETURN_PATH
 
@@ -66,11 +75,7 @@ class Handoff(
 
         val params = Uri.Builder().encodedQuery(uri.encodedFragment.orEmpty()).build()
         return Result(
-            purpose = if (pending.has("provider")) {
-                Purpose.SignIn(pending.getString("provider"))
-            } else {
-                Purpose.Migration
-            },
+            purpose = purposeOf(pending),
             code = params.getQueryParameter("code")?.takeIf(String::isNotBlank),
             isSignedOut = params.getQueryParameter("error") == "signed-out",
             verifier = pending.getString("verifier"),
@@ -80,6 +85,12 @@ class Handoff(
 
     fun cancel() {
         prefs.pendingHandoff = null
+    }
+
+    private fun purposeOf(pending: JSONObject): Purpose = if (pending.has("provider")) {
+        Purpose.SignIn(pending.getString("provider"))
+    } else {
+        Purpose.Migration
     }
 
     private fun randomToken(): String =

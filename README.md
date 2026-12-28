@@ -57,6 +57,20 @@ adb shell pm set-app-links --package dev.daily 1 daily.dev
 - **Push**: Firebase (FCM v1) credentials for Android on the OneSignal app `ONESIGNAL_APP_ID`. iOS uses the same app.
 - **Links**: the Play App Signing fingerprint in https://daily.dev/.well-known/assetlinks.json.
 
+## Is a version healthy?
+
+`Report.kt` sends what the page cannot, to Firebase with the version attached (project `devkit-prod`, BigQuery `analytics_399331280`). A debug build only prints it: `adb logcat -s DailyReport`.
+
+- **Crashes and freezes**: Crashlytics, and Android vitals in Play Console.
+- `page_shown` (`ms`) and `page_failed` (`reason`, `online`): whether the app got to a page, and how fast.
+- `page_crashed` (`view`): the web view died under the app.
+- `handoff` (`purpose`, `outcome`): `update` is the move from the old app. `opened` should end in `signed_in` or `signed_out`; `closed`, `failed` and `refused` are members who had to sign in again.
+- `sign_in_failed` (`code`, `reason`): Google sign-in on the phone, also when the browser then took over.
+- `push_moved` and `push_on` (`allowed`): who kept push after the update, and who turned it on.
+- `bridge_missing` (`webview`): the phone's WebView is too old for the native features.
+
+The page's own events carry `app_version = 'android'` for this app and the one before it. Tell them apart by `DailyAndroid/<version>` in `user_agent`.
+
 ## Release
 
 Set the upload key in `~/.gradle/gradle.properties`:
@@ -68,7 +82,7 @@ dailyKeyAlias=
 dailyKeyPassword=
 ```
 
-Raise `versionCode` and `versionName` in `app/build.gradle.kts`, then:
+Raise `versionCode` and `versionName` in `app/build.gradle.kts`, then (this also sends Crashlytics the file that makes crash reports readable):
 
 ```
 ./gradlew :app:bundleRelease

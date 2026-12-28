@@ -32,6 +32,20 @@ class HandoffTest {
         "https://daily.dev/android/session#$fragment".toUri()
 
     @Test
+    fun `what is pending is known by its label until it ends`() {
+        assertNull(handoff.pendingPurpose)
+
+        handoff.begin(Handoff.Purpose.Migration)
+        assertEquals("update", handoff.pendingPurpose?.label)
+
+        handoff.begin(Handoff.Purpose.SignIn("github"))
+        assertEquals("github", handoff.pendingPurpose?.label)
+
+        handoff.cancel()
+        assertNull(handoff.pendingPurpose)
+    }
+
+    @Test
     fun `the browser learns the challenge and never the verifier`() {
         val start = handoff.begin(Handoff.Purpose.Migration)
         val result = handoff.finish(back("code=abc&push=1"))!!

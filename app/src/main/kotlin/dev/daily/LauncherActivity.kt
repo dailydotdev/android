@@ -11,6 +11,7 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import android.os.Message
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -20,6 +21,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient.FileChooserParams
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
@@ -58,6 +60,7 @@ import org.json.JSONObject
 // around it. Named after the old app's, see the manifest.
 class LauncherActivity : ComponentActivity() {
     private val prefs get() = (application as DailyApplication).prefs
+    val report get() = (application as DailyApplication).report
     private val handoff by lazy { Handoff(prefs) }
     private val nativeAuth by lazy { NativeAuth(this) }
     private val files by lazy { FileSaver(applicationContext) }
@@ -85,9 +88,10 @@ class LauncherActivity : ComponentActivity() {
         }
     private var didShellFail = false
     private var requested: Uri? = null
+    private var loadStartedAt = 0L
     private val giveUp = Runnable {
         shell.stopLoading()
-        onShellFailed()
+        onShellFailed("timeout")
     }
     private var isAtHomeRoot = false
     private var refreshJob: Job? = null
@@ -122,7 +126,7 @@ class LauncherActivity : ComponentActivity() {
     }
     private var plainTab: (() -> Unit)? = null
     private var pendingSession: JSONObject? = null
-    private var isRedeeming = false
+    private var redeeming: Handoff.Purpose? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -177,7 +181,7 @@ class LauncherActivity : ComponentActivity() {
         popup?.close()
         // The handoff's tab is gone with this link; it is offered again on
         // the next start.
-        handoff.cancel()
+        cancelHandoff("interrupted")
         awaitedProvider = null
         load(attribution.addTo(link))
     }
@@ -189,7 +193,7 @@ class LauncherActivity : ComponentActivity() {
         // Back without a link: the browser tab was closed. A link arrives
         // before this, in onNewIntent.
         if (isTabOpen && handoff.isPending) {
-            handoff.cancel()
+            cancelHandoff("closed")
             val provider = awaitedProvider
             if (provider != null) {
                 replySignIn(provider, JSONObject().put("error", "Closed").put("cancelled", true))
@@ -240,7 +244,9 @@ class LauncherActivity : ComponentActivity() {
                     ?.let { files.download(it, agent, disposition, type) }
             }
         }
-        Bridge(shell, ::onMessage).install()
+        if (!Bridge(shell, ::onMessage).install()) {
+            report.event("bridge_missing", "webview" to WebView.getCurrentWebViewPackage()?.versionName)
+        }
 
         refresh = ShellRefreshLayout(this, shell).apply {
             setColorSchemeColors(Color.WHITE)
@@ -351,10 +357,13 @@ class LauncherActivity : ComponentActivity() {
         // minutes, over an empty page.
         root.removeCallbacks(giveUp)
         root.postDelayed(giveUp, LOAD_LIMIT_MS)
+        loadStartedAt = SystemClock.elapsedRealtime()
         shell.loadUrl(uri.toString())
     }
 
-    private fun onShellFailed() {
+    private fun onShellFailed(reason: String) {
+        report.event("page_failed", "reason" to reason, "online" to isOnline())
+        loadStartedAt = 0
         root.removeCallbacks(giveUp)
         didShellFail = true
         isDrawn = true
@@ -463,6 +472,11 @@ class LauncherActivity : ComponentActivity() {
         override fun onPageCommitVisible(view: WebView, url: String) {
             root.removeCallbacks(giveUp)
             isDrawn = true
+            // An error page of the browser's own is one that failed.
+            if (loadStartedAt > 0 && !didShellFail) {
+                report.event("page_shown", "ms" to SystemClock.elapsedRealtime() - loadStartedAt)
+            }
+            loadStartedAt = 0
         }
 
         override fun onPageFinished(view: WebView, url: String) {
@@ -478,11 +492,22 @@ class LauncherActivity : ComponentActivity() {
             error: WebResourceError,
         ) {
             if (request.isForMainFrame) {
-                onShellFailed()
+                onShellFailed("error ${error.errorCode}")
+            }
+        }
+
+        override fun onReceivedHttpError(
+            view: WebView,
+            request: WebResourceRequest,
+            response: WebResourceResponse,
+        ) {
+            if (request.isForMainFrame && response.statusCode >= 500 && Config.isShell(request.url)) {
+                report.event("page_failed", "reason" to "http ${response.statusCode}", "online" to true)
             }
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            report.event("page_crashed", "view" to "app", "crashed" to detail.didCrash())
             recreate()
             return true
         }
@@ -548,6 +573,7 @@ class LauncherActivity : ComponentActivity() {
                     view: WebView,
                     detail: RenderProcessGoneDetail,
                 ): Boolean {
+                    report.event("page_crashed", "view" to "popup", "crashed" to detail.didCrash())
                     close()
                     return true
                 }
@@ -608,21 +634,22 @@ class LauncherActivity : ComponentActivity() {
             "native-auth" -> body?.let(::signIn)
             "session-handoff" -> {
                 dispatch("session-handoff", pendingSession)
-                isRedeeming = pendingSession != null
+                if (pendingSession == null) redeeming = null
                 pendingSession = null
             }
             // Until then the move is offered again on the next start.
-            "session-handoff-done" -> if (isRedeeming) {
-                isRedeeming = false
+            "session-handoff-done" -> redeeming?.let {
+                redeeming = null
+                reportHandoff(it, if (payload == true) "signed_in" else "refused")
                 if (payload == true) prefs.migrationAttemptsLeft = 0
             }
             "push-state" -> dispatch("push-state", Push.isOn(prefs))
             "push-user-id" -> (payload as? String)?.let {
                 // Signed in, whichever way: nothing left to bring over.
                 prefs.migrationAttemptsLeft = 0
-                Push.identify(it, prefs)
+                Push.identify(it, prefs, report)
             }
-            "push-subscribe" -> lifecycleScope.launch { dispatch("push-subscribe", Push.turnOn()) }
+            "push-subscribe" -> lifecycleScope.launch { dispatch("push-subscribe", Push.turnOn(report)) }
             "push-unsubscribe" -> Push.turnOff(prefs)
             "page-look" -> body?.let(::onPageLook)
             "share" -> body?.let(::share)
@@ -751,13 +778,23 @@ class LauncherActivity : ComponentActivity() {
                 )
                 // No Play services, no Google account on the device: the
                 // browser can still do it.
-                is NativeAuth.Result.Failed -> if (canUseBrowser) {
-                    signInWithBrowser(provider, body)
-                } else {
-                    replySignIn(
-                        provider,
-                        JSONObject().put("error", result.reason).put("code", result.code),
+                is NativeAuth.Result.Failed -> {
+                    // The page hears nothing of it when the browser takes over.
+                    report.event(
+                        "sign_in_failed",
+                        "provider" to provider,
+                        "code" to result.code,
+                        "reason" to result.reason,
+                        "browser" to canUseBrowser,
                     )
+                    if (canUseBrowser) {
+                        signInWithBrowser(provider, body)
+                    } else {
+                        replySignIn(
+                            provider,
+                            JSONObject().put("error", result.reason).put("code", result.code),
+                        )
+                    }
                 }
             }
         }
@@ -767,8 +804,10 @@ class LauncherActivity : ComponentActivity() {
         val intent = body.optString("signupIntent").takeIf(String::isNotEmpty)
         val uri = handoff.begin(Handoff.Purpose.SignIn(provider), intent)
         isTabOpen = openHandoff(uri)
-        if (!isTabOpen) {
-            handoff.cancel()
+        if (isTabOpen) {
+            reportHandoff(Handoff.Purpose.SignIn(provider), "opened")
+        } else {
+            cancelHandoff("no_browser")
             replySignIn(provider, JSONObject().put("error", "No browser"))
         }
     }
@@ -797,6 +836,14 @@ class LauncherActivity : ComponentActivity() {
         }
     }
 
+    private fun reportHandoff(purpose: Handoff.Purpose, outcome: String) =
+        report.event("handoff", "purpose" to purpose.label, "outcome" to outcome)
+
+    private fun cancelHandoff(outcome: String) {
+        handoff.pendingPurpose?.let { reportHandoff(it, outcome) }
+        handoff.cancel()
+    }
+
     private fun replySignIn(provider: String, reply: JSONObject) {
         awaitedProvider = null
         dispatch("native-auth", reply.put("provider", provider))
@@ -814,13 +861,16 @@ class LauncherActivity : ComponentActivity() {
         }
         val browser = Browser.packageOfOldApp(this)
         if (browser == null) {
+            reportHandoff(Handoff.Purpose.Migration, "no_browser")
             prefs.migrationAttemptsLeft = 0
             return false
         }
         prefs.migrationAttemptsLeft -= 1
         isTabOpen = openHandoff(handoff.begin(Handoff.Purpose.Migration), browser)
-        if (!isTabOpen) {
-            handoff.cancel()
+        if (isTabOpen) {
+            reportHandoff(Handoff.Purpose.Migration, "opened")
+        } else {
+            cancelHandoff("no_browser")
         }
         return isTabOpen
     }
@@ -829,10 +879,20 @@ class LauncherActivity : ComponentActivity() {
         isTabOpen = false
         val result = handoff.finish(link)
         if (result == null) {
-            // Not one we asked for.
+            // Not one we asked for, or not in time.
+            report.event("handoff", "outcome" to "unexpected")
             if (loadedUri == null) loadDestination()
             return
         }
+
+        reportHandoff(
+            result.purpose,
+            when {
+                result.isSignedOut -> "signed_out"
+                result.code == null -> "failed"
+                else -> "returned"
+            },
+        )
 
         if (result.purpose == Handoff.Purpose.Migration) {
             prefs.shouldOptInToPush = result.hadPush || prefs.shouldOptInToPush
@@ -863,6 +923,7 @@ class LauncherActivity : ComponentActivity() {
                 destination = null
                 // Never in the address, which others can make up: the page
                 // asks for it.
+                redeeming = result.purpose
                 pendingSession = JSONObject()
                     .put("code", code)
                     .put("verifier", result.verifier)

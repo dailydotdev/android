@@ -4,6 +4,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.gms.google-services")
+    id("com.google.firebase.crashlytics")
 }
 
 // Debug builds can run against another webapp: `-PbaseUrl=https://app.local.fylla.dev:5002/`
@@ -17,8 +18,8 @@ android {
         applicationId = "dev.daily"
         minSdk = 26
         targetSdk = 36
-        versionCode = 27
-        versionName = "27"
+        versionCode = 28
+        versionName = "28"
 
         buildConfigField("String", "BASE_URL", "\"https://daily.dev/\"")
         // The site's own client (GOOGLE_CLIENT_ID in daily-api), not the one in
@@ -93,6 +94,7 @@ dependencies {
 
     implementation(platform("com.google.firebase:firebase-bom:34.3.0"))
     implementation("com.google.firebase:firebase-analytics")
+    implementation("com.google.firebase:firebase-crashlytics")
     implementation("com.facebook.android:facebook-core:18.1.3")
     implementation("com.facebook.android:facebook-applinks:18.1.3")
     implementation("com.onesignal:OneSignal:5.4.0")

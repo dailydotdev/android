@@ -310,6 +310,7 @@ class ReadingController(
         // the app go down with it.
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             if (view === article) {
+                activity.report.event("page_crashed", "view" to "article", "crashed" to detail.didCrash())
                 val again = lastRequested
                 val wasStepped = isStepped
                 close()
