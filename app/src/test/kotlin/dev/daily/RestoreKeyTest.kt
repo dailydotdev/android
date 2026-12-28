@@ -4,6 +4,7 @@ import android.app.Application
 import android.webkit.CookieManager
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -38,6 +39,7 @@ class RestoreKeyTest {
         override var isSupported = true
         var canClear = true
         var onCreate: suspend () -> Unit = {}
+        var onClear: suspend () -> Unit = {}
         val signed = mutableListOf<JSONObject>()
 
         override suspend fun create(options: String): String {
@@ -52,6 +54,7 @@ class RestoreKeyTest {
         }
 
         override suspend fun clear() {
+            onClear()
             if (!canClear) throw RestoreKey.Keys.Failure("busy")
             key = null
         }
@@ -90,7 +93,8 @@ class RestoreKeyTest {
     fun tearDown() = server.close()
 
     // As the app is after a restart.
-    private fun app() = RestoreKey(keys, marker, { outcome, _ -> outcomes += outcome }, url)
+    private fun app(limitMs: Long = 10_000) =
+        RestoreKey(keys, marker, { outcome, _ -> outcomes += outcome }, url, limitMs, limitMs)
 
     private fun signIn(session: String) = cookies.setCookie(url, "dast=$session")
 
@@ -114,6 +118,16 @@ class RestoreKeyTest {
         }
         assertEquals("made of ${keys.key}", requests.last().body?.utf8())
         assertFalse(marker.readText().contains("a="))
+    }
+
+    @Test
+    fun `only the session goes out, whatever other cookies there are`() = runBlocking {
+        signIn("a")
+        cookies.setCookie(url, "ref=café")
+        app().sync()
+
+        assertEquals(listOf("created"), outcomes)
+        requests.forEach { assertEquals("dast=a", it.headers["Cookie"]) }
     }
 
     @Test
@@ -226,6 +240,33 @@ class RestoreKeyTest {
         assertEquals(false, withTimeoutOrNull(1_000) { app.restore() })
         mayGoOn.complete(Unit)
         sync.join()
+    }
+
+    @Test
+    fun `the first page does not wait for a phone that never answers`() = runBlocking {
+        signIn("a")
+        app().sync()
+        signOut()
+        keys.onClear = { awaitCancellation() }
+
+        assertEquals(false, withTimeoutOrNull(5_000) { app(limitMs = 50).restore() })
+        assertEquals(listOf("created", "failed"), outcomes)
+        // Still to be cleared.
+        assertTrue(marker.exists())
+    }
+
+    @Test
+    fun `a key that never gets made does not hold up the rest`() = runBlocking {
+        signIn("a")
+        keys.onCreate = { awaitCancellation() }
+        val app = app(limitMs = 500)
+
+        assertEquals(Unit, withTimeoutOrNull(5_000) { app.sync() })
+        assertEquals(listOf("not_synced"), outcomes)
+        // Nor is what comes after: signing out clears whatever there may be.
+        signOut()
+        app.sync()
+        assertFalse(marker.exists())
     }
 
     @Test

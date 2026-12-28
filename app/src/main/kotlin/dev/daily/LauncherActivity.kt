@@ -429,6 +429,19 @@ class LauncherActivity : ComponentActivity() {
     }
 
     private fun retry() {
+        if (isRestoring) {
+            return
+        }
+        // Without a connection the first start could not sign the member in.
+        lifecycleScope.launch {
+            val before = intent
+            restoreSession()
+            // A link came in meanwhile.
+            if (intent !== before) start(intent) else reload()
+        }
+    }
+
+    private fun reload() {
         if (didShellFail) {
             // Where the member was going, should the move come first.
             destination = destination ?: loadedUri ?: requested

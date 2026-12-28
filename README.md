@@ -146,7 +146,7 @@ With a phone, both apps have to be signed with the same key, or they do not see 
 - `page_crashed` (`view`): the web view died under the app.
 - `handoff` (`purpose`, `outcome`): `update` is the move from the old app. `opened` should end in `signed_in` or `signed_out`; `closed`, `failed` and `refused` are members who had to sign in again.
 - `sign_in_failed` (`code`, `reason`): Google sign-in on the phone, also when the browser then took over.
-- `restore_key` (`outcome`, `reason`): `created` on a phone with a member, and `signed_in` on their next one. `refused` had signed out on the old phone; `failed` tries again on the next start.
+- `restore_key` (`outcome`, `reason`): `created` on a phone with a member, and `signed_in` on their next one. `refused` had signed out on the old phone; `failed` tries again on the next start or Retry.
 - `push_moved` and `push_on` (`allowed`): who kept push after the update, and who turned it on.
 - `bridge_missing` (`webview`): the phone's WebView is too old for the native features.
 

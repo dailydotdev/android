@@ -49,6 +49,8 @@ class RestoreKey(
     private val marker: File,
     private val report: (outcome: String, reason: String?) -> Unit,
     private val apiUrl: String = BuildConfig.API_URL,
+    private val limitMs: Long = RESTORE_LIMIT_MS,
+    private val syncLimitMs: Long = SYNC_LIMIT_MS,
 ) {
     // What the system's keys do, as far as we need it.
     interface Keys {
@@ -79,7 +81,11 @@ class RestoreKey(
         if (!keys.isSupported || session() != null) {
             return false
         }
-        return turn.withLock { restoreInTurn() }
+        // All of it, the wait for a turn too: the first page waits as well.
+        return withTimeoutOrNull(limitMs) { turn.withLock { restoreInTurn() } } ?: run {
+            report("failed", "timeout")
+            false
+        }
     }
 
     private suspend fun restoreInTurn(): Boolean = when {
@@ -91,25 +97,31 @@ class RestoreKey(
         // Of the phone alone: who is new here should not wait for the API
         // to learn that there is no key.
         !hasKey() -> false
-        else -> withTimeoutOrNull(RESTORE_LIMIT_MS) { signIn() } ?: run {
-            report("failed", "timeout")
-            false
-        }
+        else -> signIn()
     }
 
     // Once a page is there, and when the app is left. Covers whoever was signed
     // in before the app knew of keys, a new sign-in, a switch and signing out.
-    suspend fun sync() = turn.withLock {
+    suspend fun sync() {
+        if (!keys.isSupported) {
+            return
+        }
+        // The widgets and everything else of the member's wait for this to end.
+        withTimeoutOrNull(syncLimitMs) { turn.withLock { syncInTurn() } }
+            ?: report("not_synced", "timeout")
+    }
+
+    private suspend fun syncInTurn() {
         val session = session()
-        when {
-            !keys.isSupported -> Unit
-            session != null -> keep(hash(session))
-            marker.exists() -> forget()
+        if (session != null) {
+            keep(session)
+        } else if (marker.exists()) {
+            forget()
         }
     }
 
     private suspend fun hasKey(): Boolean = try {
-        withTimeoutOrNull(KEY_LIMIT_MS) { keys.sign(ownOptions()) } != null
+        keys.sign(ownOptions()) != null
     } catch (error: Keys.Failure) {
         report("failed", error.message)
         false
@@ -146,26 +158,27 @@ class RestoreKey(
     }
 
     private suspend fun keep(session: String) {
-        if (session == lastTried) {
+        val mark = hash(session)
+        if (mark == lastTried) {
             return
         }
-        lastTried = session
+        lastTried = mark
         try {
-            if (marker.exists() && marker.readText() == session) {
+            if (marker.exists() && marker.readText() == mark) {
                 return
             }
             // Before there is a key: one that is there without it would sign
             // the member back in after signing out.
             marker.writeText("")
-            val options = post("register-options", isMember = true)
+            val options = post("register-options", session = session)
             if (!options.isOk) {
                 throw IOException("HTTP ${options.status}")
             }
-            val answer = post("register", keys.create(options.body), isMember = true)
+            val answer = post("register", keys.create(options.body), session = session)
             if (!answer.isOk) {
                 throw IOException("HTTP ${answer.status}")
             }
-            marker.writeText(session)
+            marker.writeText(mark)
             report("created", null)
         } catch (error: IOException) {
             report("not_created", error.message)
@@ -189,9 +202,8 @@ class RestoreKey(
     // session does.
     private fun session(): String? = CookieManager.getInstance().getCookie(apiUrl)
         ?.split(';')
-        ?.map { it.trim().split('=', limit = 2) }
-        ?.firstOrNull { it.size == 2 && it[0] in sessionCookies && it[1].isNotEmpty() }
-        ?.get(1)
+        ?.map(String::trim)
+        ?.firstOrNull { it.substringBefore('=') in sessionCookies && it.substringAfter('=', "").isNotEmpty() }
 
     private fun hash(text: String) =
         encode(MessageDigest.getInstance("SHA-256").digest(text.toByteArray()))
@@ -207,16 +219,18 @@ class RestoreKey(
         .put("userVerification", "discouraged")
         .toString()
 
-    private suspend fun post(path: String, body: String = "{}", isMember: Boolean = false): Answer {
+    private suspend fun post(path: String, body: String = "{}", session: String? = null): Answer {
         val request = Request.Builder()
             .url("${apiUrl}auth/restore-key/$path")
             .header("User-Agent", "DailyAndroid/${BuildConfig.VERSION_NAME}")
             .post(body.toRequestBody(json))
-        if (isMember) {
-            // The API takes cookies only along with a page of ours they are from.
+        if (session != null) {
+            // The API takes cookies only along with a page of ours they are
+            // from. Just this one: OkHttp throws on characters that others,
+            // set by any script of the page, may have.
             request
                 .header("Origin", "${Config.baseUri.scheme}://${Config.baseUri.encodedAuthority}")
-                .header("Cookie", CookieManager.getInstance().getCookie(apiUrl).orEmpty())
+                .header("Cookie", session)
         }
         return answerTo(client.newCall(request.build()))
     }
@@ -241,10 +255,10 @@ class RestoreKey(
         private const val RP_ID = "daily.dev"
         private const val HTTP_UNAUTHORIZED = 401
 
-        private const val KEY_LIMIT_MS = 2_000L
-
-        // The splash is up all that time, but only for who has a key.
+        // The splash is up all that time, but only for who has a key: the phone
+        // knows at once that there is none.
         private const val RESTORE_LIMIT_MS = 10_000L
+        private const val SYNC_LIMIT_MS = 30_000L
 
         // In production, and with an API on this computer.
         private val sessionCookies = setOf("__Secure-dast", "dast")
