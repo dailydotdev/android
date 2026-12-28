@@ -103,7 +103,7 @@ class PushActionRunnerTest {
             .run(tap(PushAction.REPLY, PushCategory.MESSAGE, "Hi", recipientId = "me"))
         assertEquals(listOf(Triple("Hi", "t1@chat", ChatMessage.Login("me@chat", "s"))), sent)
         assertEquals(1, asked.size)
-        followUp!!()
+        followUp!!(false)
         assertEquals("Hi", last("markDirectMessageSent").getString("preview"))
     }
 
@@ -121,6 +121,33 @@ class PushActionRunnerTest {
         // The last one was refused by the API; nothing reached the chat.
         assertEquals(1, asked.size)
         assertTrue(sent.isEmpty())
+    }
+
+    @Test
+    fun `text that may have arrived is not said to have failed`() {
+        fun failing(name: String, mayBeDone: Boolean) = PushActionRunner(
+            "me",
+            request = { query, _ ->
+                if (name in query) throw ReaderApi.Failure.Temporary("Lost", mayBeDone)
+                JSONObject("""{"comment":{"parent":null,"author":{"username":null}}}""")
+            },
+            chat = { _, _, _ -> },
+        )
+        val reply = tap(PushAction.REPLY, PushCategory.COMMENT, "Yes")
+        assertThrows(PushActionRunner.Unanswered::class.java) { runBlocking { failing("commentOnComment", true).run(reply) } }
+        // Offline, or lost before anything was said.
+        assertThrows(ReaderApi.Failure.Temporary::class.java) { runBlocking { failing("commentOnComment", false).run(reply) } }
+        assertThrows(ReaderApi.Failure.Temporary::class.java) { runBlocking { failing("query Thread", true).run(reply) } }
+    }
+
+    @Test
+    fun `a message that came in meanwhile stays unread`() = runBlocking {
+        val chat = """{"startDirectMessage":{"peerJid":"a@x"},"directMessageToken":{"token":"t","jid":"me@x"}}"""
+        val followUp = runner("me", "Chat" to chat).run(tap(PushAction.REPLY, PushCategory.MESSAGE, "Yes"))!!
+        followUp(false)
+        assertTrue(asked.none { "markDirectMessagesRead" in it.first })
+        followUp(true)
+        assertTrue("markDirectMessagesRead" in asked.last().first)
     }
 
     private companion object {

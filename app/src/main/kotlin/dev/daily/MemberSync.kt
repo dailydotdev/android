@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 // Copies what the member's session can see to where the system shows it
 // outside the app: when a page opens and again when the app is left, after
 // reading. Signing out clears it.
-class MemberSync(private val context: Context) {
+class MemberSync(private val context: Context, private val onSignedOut: () -> Unit) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val isWanted = AtomicBoolean()
     private val isRunning = AtomicBoolean()
@@ -43,7 +43,7 @@ class MemberSync(private val context: Context) {
     private suspend fun <T> orEmpty(empty: T, load: suspend () -> T): T = try {
         load()
     } catch (_: ReaderApi.Failure.SignedOut) {
-        Conversations.clear(context)
+        onSignedOut()
         empty
     }
 

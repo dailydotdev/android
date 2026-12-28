@@ -51,6 +51,10 @@ object PushNotification {
             builder.setChannelId(channel.id)
             // In its own channel it would make a sound once more.
             if (plain.channelId == RESTORED_CHANNEL) builder.setSilent(true)
+            // What people wrote stays off a lock screen that hides such things.
+            if (channel == PushChannel.MESSAGES || channel == PushChannel.COMMENTS) {
+                builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            }
         }
         val targetId = details.targetId
         // Not an accepted message request: its title is no one's name.

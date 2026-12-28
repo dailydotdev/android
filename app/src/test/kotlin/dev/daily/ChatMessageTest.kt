@@ -99,8 +99,9 @@ class ChatMessageTest {
 
     @Test
     fun `a connection that drops, or a server that hangs up, is not success`() {
-        assertThrows(ChatMessage.Failure.Connection::class.java) { send(ChatServer { socket, _ -> socket.cancel() }) }
-        assertThrows(ChatMessage.Failure.Connection::class.java) {
+        // The message was out by then, and may have arrived.
+        assertThrows(ChatMessage.Failure.Unanswered::class.java) { send(ChatServer { socket, _ -> socket.cancel() }) }
+        assertThrows(ChatMessage.Failure.Unanswered::class.java) {
             send(ChatServer { socket, _ -> socket.send("<close/>") })
         }
         assertThrows(ChatMessage.Failure.Connection::class.java) {

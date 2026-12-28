@@ -54,7 +54,7 @@ class LinkSaverTest {
             assertEquals(Outcome.SIGNED_OUT, save(failure = ReaderApi.Failure.SignedOut(), failsAt = step))
             assertEquals(
                 Outcome.UNREACHABLE,
-                save(failure = ReaderApi.Failure.Temporary("No connection"), failsAt = step),
+                save(failure = ReaderApi.Failure.Temporary("No connection", mayBeDone = false), failsAt = step),
             )
         }
     }

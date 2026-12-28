@@ -18,9 +18,14 @@ class PushActionRunner(
         ChatMessage.send(body, to, login, BuildConfig.CHAT_URL)
     },
 ) {
+    // The text may have arrived all the same: whoever sends it again might say
+    // it twice.
+    class Unanswered(cause: Exception) : Exception(cause)
+
     // Returns what is left once the action itself is through, and can fail
-    // quietly.
-    suspend fun run(tap: PushTap): (suspend () -> Unit)? {
+    // quietly. It wants to know whether the push was the last word: a newer
+    // message is still to be read.
+    suspend fun run(tap: PushTap): (suspend (isLast: Boolean) -> Unit)? {
         val details = tap.details
         // A push can outlive the login it was for.
         if (details.recipientId != null && memberId != null && details.recipientId != memberId) {
@@ -35,7 +40,7 @@ class PushActionRunner(
         when (tap.action) {
             PushAction.REPLY ->
                 if (details.category == PushCategory.MESSAGE) return sendMessage(id, text) else replyToComment(id, text)
-            PushAction.COMMENT -> perform(
+            PushAction.COMMENT -> say(
                 "mutation Comment(\$id: ID!, \$content: String!) { commentOnPost(postId: \$id, content: \$content) { id } }",
                 "id" to id,
                 "content" to text,
@@ -64,7 +69,7 @@ class PushActionRunner(
         return null
     }
 
-    private suspend fun sendMessage(userId: String, text: String): suspend () -> Unit {
+    private suspend fun sendMessage(userId: String, text: String): suspend (Boolean) -> Unit {
         // Refused when either side blocked the other or turned messages off.
         val answer = perform(
             """
@@ -78,20 +83,29 @@ class PushActionRunner(
         val jid = answer.optJSONObject("startDirectMessage")?.text("peerJid")
             ?: throw ReaderApi.Failure.Rejected(listOf("NO_CONVERSATION"))
         val login = answer.getJSONObject("directMessageToken")
-        chat(text, jid, ChatMessage.Login(login.getString("jid"), login.getString("token")))
+        try {
+            chat(text, jid, ChatMessage.Login(login.getString("jid"), login.getString("token")))
+        } catch (failure: ChatMessage.Failure.Unanswered) {
+            throw Unanswered(failure)
+        }
 
         // Counts and the other side's push, which the web app reports as well.
-        return {
+        return { isLast ->
             perform(
                 """
                 mutation Sent(${'$'}id: ID!, ${'$'}preview: String) {
                   markDirectMessageSent(userId: ${'$'}id, preview: ${'$'}preview) { _ }
-                  markDirectMessagesRead(userId: ${'$'}id) { _ }
                 }
                 """,
                 "id" to userId,
                 "preview" to text,
             )
+            if (isLast) {
+                perform(
+                    "mutation Read(\$id: ID!) { markDirectMessagesRead(userId: \$id) { _ } }",
+                    "id" to userId,
+                )
+            }
         }
     }
 
@@ -103,7 +117,7 @@ class PushActionRunner(
             "id" to id,
         ).getJSONObject("comment")
         val mention = comment.optJSONObject("author")?.text("username")?.let { "@$it\u00A0" }.orEmpty()
-        perform(
+        say(
             "mutation Reply(\$id: ID!, \$content: String!) { commentOnComment(commentId: \$id, content: \$content) { id } }",
             "id" to (comment.optJSONObject("parent")?.text("id") ?: id),
             "content" to mention + text,
@@ -131,6 +145,14 @@ class PushActionRunner(
             "id" to id,
             "at" to at.toInstant().truncatedTo(ChronoUnit.SECONDS).toString(),
         )
+    }
+
+    private suspend fun say(query: String, vararg variables: Pair<String, Any>) {
+        try {
+            perform(query, *variables)
+        } catch (failure: ReaderApi.Failure.Temporary) {
+            throw if (failure.mayBeDone) Unanswered(failure) else failure
+        }
     }
 
     private suspend fun perform(query: String, vararg variables: Pair<String, Any>): JSONObject =

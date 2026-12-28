@@ -60,10 +60,6 @@ object Push : INotificationClickListener {
     }
 
     fun identify(userId: String, prefs: Prefs, report: Report) {
-        if (prefs.memberId != userId) {
-            Conversations.clear(appContext)
-            prefs.memberId = userId
-        }
         OneSignal.login(userId)
         if (prefs.shouldOptInToPush) {
             prefs.shouldOptInToPush = false
@@ -113,6 +109,10 @@ object Push : INotificationClickListener {
         // One it does not know, or knows as gone already, it leaves alone.
         context.getSystemService<NotificationManager>()?.cancel(id)
     }
+
+    fun isReplaced(context: Context, id: Int, tappedAt: Long): Boolean =
+        context.getSystemService<NotificationManager>()?.activeNotifications.orEmpty()
+            .any { it.id == id && it.tag == null && it.postTime > tappedAt }
 
     // One that was answered in place. Android then keeps it, whatever the app
     // says, until the app has posted it anew.

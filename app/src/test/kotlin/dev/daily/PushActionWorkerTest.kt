@@ -45,7 +45,8 @@ class PushActionWorkerTest {
         PushDetails(category, "comment_reply", "t1", null, "dailydev://posts/p1"),
         notificationId = 7,
         text = text,
-        tappedAt = 1,
+        // After the push that `run` posts.
+        tappedAt = System.currentTimeMillis() + 60_000,
     )
 
     // No one is signed in, so a run that gets as far as asking fails with that.
@@ -62,6 +63,7 @@ class PushActionWorkerTest {
 
     @Before
     fun setUp() {
+        manager.cancelAll()
         PushChannel.create(context)
         CookieManager.getInstance().removeAllCookies(null)
     }
@@ -88,6 +90,14 @@ class PushActionWorkerTest {
     }
 
     @Test
+    fun `a message that took the place of the answered one stays`() {
+        manager.notify(7, Notification())
+        val answered = tap(PushAction.REPLY, PushCategory.MESSAGE, "My answer").copy(tappedAt = 1)
+        runBlocking { TestListenableWorkerBuilder<PushActionWorker>(context, answered.data()).build().doWork() }
+        assertTrue(manager.activeNotifications.any { it.id == 7 })
+    }
+
+    @Test
     fun `text typed on a push reaches the work`() {
         WorkManagerTestInitHelper.initializeTestWorkManager(
             context,
@@ -104,6 +114,10 @@ class PushActionWorkerTest {
         val work = WorkManager.getInstance(context)
             .getWorkInfosByTag(PushActionWorker::class.java.name).get()
         assertEquals(1, work.size)
+        // Or it goes on during the next test.
+        while (work.any { WorkManager.getInstance(context).getWorkInfoById(it.id).get()?.state?.isFinished != true }) {
+            Thread.sleep(20)
+        }
         assertEquals("Typed", PushTap.from(typed, 2)?.text)
         assertEquals(2L, PushTap.from(typed, 2)?.tappedAt)
     }

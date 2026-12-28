@@ -1,15 +1,18 @@
 package dev.daily
 
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.PendingIntentCompat
 import androidx.core.app.RemoteInput
+import androidx.core.content.getSystemService
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ForegroundInfo
@@ -90,6 +93,12 @@ data class PushTap(
 class PushActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val tap = PushTap.from(intent, System.currentTimeMillis()) ?: return
+        // The system asks to unlock first, but before Android 12 only for text.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S &&
+            context.getSystemService<KeyguardManager>()?.isDeviceLocked == true
+        ) {
+            return
+        }
         val enqueued = PushActionWorker.enqueue(context, tap) ?: return
         // Until it is written down the text exists only here.
         val receiver = goAsync()
@@ -113,13 +122,19 @@ class PushActionWorker(context: Context, params: WorkerParameters) : CoroutineWo
             throw error
         } catch (error: Exception) {
             Log.i(TAG, "${tap.action.id}: ${error.message}")
-            val isSignedOut = error is ReaderApi.Failure.SignedOut
-            giveUp(tap, if (isSignedOut) PushFailure.Reason.SIGNED_OUT else PushFailure.Reason.FAILED)
+            giveUp(
+                tap,
+                when (error) {
+                    is ReaderApi.Failure.SignedOut -> PushFailure.Reason.SIGNED_OUT
+                    is PushActionRunner.Unanswered -> PushFailure.Reason.UNCERTAIN
+                    else -> PushFailure.Reason.FAILED
+                },
+            )
             return Result.success()
         }
-        dismiss(tap)
+        val isLast = dismiss(tap)
         try {
-            followUp?.invoke()
+            followUp?.invoke(isLast)
         } catch (error: ReaderApi.Failure) {
             Log.i(TAG, "After ${tap.action.id}: ${error.message}")
         }
@@ -133,10 +148,18 @@ class PushActionWorker(context: Context, params: WorkerParameters) : CoroutineWo
         dismiss(tap)
     }
 
-    private suspend fun dismiss(tap: PushTap) = if (tap.action.takesText) {
-        Push.dismissAnswered(applicationContext, tap.notificationId)
-    } else {
-        Push.dismiss(applicationContext, tap.notificationId)
+    // False when a newer push has taken the place of the one that was tapped,
+    // as the next message of a conversation does: that one stays.
+    private suspend fun dismiss(tap: PushTap): Boolean {
+        if (Push.isReplaced(applicationContext, tap.notificationId, tap.tappedAt)) {
+            return false
+        }
+        if (tap.action.takesText) {
+            Push.dismissAnswered(applicationContext, tap.notificationId)
+        } else {
+            Push.dismiss(applicationContext, tap.notificationId)
+        }
+        return true
     }
 
     // Before Android 12 urgent work runs as a foreground service, which has to

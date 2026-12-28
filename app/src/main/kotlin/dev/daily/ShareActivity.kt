@@ -110,7 +110,8 @@ class ShareActivity : ComponentActivity() {
                     R.string.share_unreachable,
                     getString(R.string.offline_message),
                     primary = ShareSheet.Action(R.string.retry) { model.save(link) },
-                    secondary = notNow,
+                    // A slow site can be to blame rather than the connection.
+                    secondary = ShareSheet.Action(R.string.share_post) { post(link) },
                 )
             }
         }

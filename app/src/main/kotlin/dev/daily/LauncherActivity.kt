@@ -667,6 +667,10 @@ class LauncherActivity : ComponentActivity() {
             "push-user-id" -> (payload as? String)?.let {
                 // Signed in, whichever way: nothing left to bring over.
                 prefs.migrationAttemptsLeft = 0
+                if (prefs.memberId != it) {
+                    (application as DailyApplication).forgetMember()
+                    prefs.memberId = it
+                }
                 Push.identify(it, prefs, report)
             }
             "push-subscribe" -> lifecycleScope.launch { dispatch("push-subscribe", Push.turnOn(report)) }

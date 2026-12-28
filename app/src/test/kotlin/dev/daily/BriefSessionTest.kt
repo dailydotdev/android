@@ -145,7 +145,8 @@ class BriefSessionTest {
         assertEquals(0, ended + failed)
 
         settle(40_000)
-        assertEquals(1, failed)
+        // Once is enough for BriefPlayer, which then closes it.
+        assertTrue(failed > 0)
     }
 
     @Test

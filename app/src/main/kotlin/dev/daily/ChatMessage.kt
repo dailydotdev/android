@@ -26,8 +26,12 @@ object ChatMessage {
         // The other side blocked the member or turned messages off.
         class Refused : Failure("Sent back")
 
-        // The connection closed or answered with something unexpected.
+        // The connection closed or answered with something unexpected, before
+        // the message went out.
         class Connection : Failure("No connection")
+
+        // Or after it: no one can tell whether it arrived.
+        class Unanswered : Failure("No answer")
     }
 
     data class Login(val jid: String, val token: String) {
@@ -47,6 +51,8 @@ object ChatMessage {
                 connection.logIn(login)
                 connection.deliver(body, to, "dm:${UUID.randomUUID()}", login.domain)
             } ?: throw Failure.Connection()
+        } catch (failure: Failure.Connection) {
+            throw if (connection.isMessageOut) Failure.Unanswered() else failure
         } finally {
             connection.close()
         }
@@ -147,8 +153,12 @@ object ChatMessage {
             }
         }
 
+        var isMessageOut = false
+            private set
+
         suspend fun deliver(body: String, to: String, id: String, domain: String) {
             write(stanza(body, to, id))
+            isMessageOut = true
             // The server takes one connection's stanzas in order, so its answer
             // to this says the message is through, or was sent back before it.
             write(
