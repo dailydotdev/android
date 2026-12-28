@@ -1,6 +1,7 @@
 package dev.daily
 
 import android.content.Context
+import dev.daily.shared.SpokenText
 import dev.daily.shared.StreakSnapshot
 import dev.daily.shared.date
 import dev.daily.shared.int
@@ -18,7 +19,7 @@ object WidgetSync {
     private const val QUERY = """
         query WidgetSync {
           userStreak { current lastViewAt weekStart }
-          briefingPosts(first: 1) { edges { node { id slug title createdAt } } }
+          briefingPosts(first: 1) { edges { node { id slug content createdAt } } }
         }
     """
 
@@ -34,9 +35,18 @@ object WidgetSync {
         },
         briefing = data.nodes("briefingPosts").firstOrNull()?.let {
             val post = it.text("slug") ?: it.text("id") ?: return@let null
-            Briefing(post, it.text("title"), it.date("createdAt"))
+            Briefing(post, it.text("content")?.let(::firstItem), it.date("createdAt"))
         },
     )
+
+    // Not a heading, such as "Must know".
+    private fun firstItem(markdown: String): String? = markdown.lines()
+        .filterNot { it.trimStart().startsWith("#") }
+        .firstNotNullOfOrNull { SpokenText.passages(it).firstOrNull() }
+        ?.take(ITEM_LENGTH)
+
+    // More than the largest widget has room for.
+    private const val ITEM_LENGTH = 300
 
     // Runs every time the app is opened or left, mostly with nothing new.
     fun publish(context: Context, member: Member) {

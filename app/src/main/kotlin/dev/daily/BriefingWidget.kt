@@ -25,7 +25,7 @@ class BriefingWidget : DailyWidget() {
         val title = if (briefing == null) {
             context.getString(R.string.widget_briefing_empty)
         } else {
-            briefing.title ?: context.getString(R.string.widget_briefing_ready)
+            briefing.firstItem ?: context.getString(R.string.widget_briefing_ready)
         }
         val createdAt = briefing?.createdAt?.takeIf { hasDate }
         return RemoteViews(context.packageName, R.layout.widget_briefing).apply {

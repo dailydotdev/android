@@ -15,16 +15,17 @@ import java.time.Instant
 data class Briefing(
     // Post slug or id, what `/posts/` takes.
     val post: String,
-    val title: String?,
+    // What it opens with. Its own title is only its date.
+    val firstItem: String?,
     val createdAt: Instant?,
 ) {
     fun toJson(): JSONObject = JSONObject()
-        .put("post", post).put("title", title).put("createdAt", createdAt?.toString())
+        .put("post", post).put("firstItem", firstItem).put("createdAt", createdAt?.toString())
 
     companion object {
         fun fromJson(json: JSONObject): Briefing? {
             val post = json.text("post") ?: return null
-            return Briefing(post, json.text("title"), json.date("createdAt"))
+            return Briefing(post, json.text("firstItem"), json.date("createdAt"))
         }
     }
 }

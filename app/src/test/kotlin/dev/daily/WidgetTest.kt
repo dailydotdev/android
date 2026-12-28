@@ -44,7 +44,7 @@ class WidgetTest {
         Headline("$it", "Headline $it", now.minusSeconds(it * 3600L), "post-$it")
     }
     private val streak = StreakSnapshot(12, now, weekStart = 1)
-    private val member = WidgetSync.Member(streak, Briefing("b1", "Morning", now))
+    private val member = WidgetSync.Member(streak, Briefing("b1", "Rust 2 is out.", now))
 
     @Before
     fun setUp() = TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
@@ -57,7 +57,7 @@ class WidgetTest {
         val answer = JSONObject(
             """{"userStreak":{"current":12,"lastViewAt":"2026-12-30T18:00:00.000Z","weekStart":1},
                 "briefingPosts":{"edges":[
-                    {"node":{"id":"b1","slug":null,"title":"Morning","createdAt":"2026-12-30T18:00:00.000Z"}}]}}""",
+                    {"node":{"id":"b1","slug":null,"content":"## Must know\n\n- **Rust 2** is out. [Read more](https://x.y)\n- Second","createdAt":"2026-12-30T18:00:00.000Z"}}]}}""",
         )
         assertEquals(member, WidgetSync.fromData(answer))
 
@@ -82,7 +82,7 @@ class WidgetTest {
     }
 
     @Test
-    fun `a briefing without a title or a date is still a briefing`() {
+    fun `a briefing without content or a date is still a briefing`() {
         store.briefing = Briefing("b1", null, null)
 
         assertEquals(Briefing("b1", null, null), store.briefing)
