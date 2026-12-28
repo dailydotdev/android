@@ -8,4 +8,11 @@
     <color name="sheet_background">#FFFFFF</color>
     <color name="sheet_text">#0E1217</color>
     <color name="sheet_text_secondary">#525866</color>
+
+    <color name="cabbage">#BA56E1</color>
+    <color name="bacon">#F25D82</color>
+
+    <color name="widget_background">#FFFFFF</color>
+    <color name="widget_text">#0E1116</color>
+    <color name="widget_text_secondary">#525866</color>
 </resources>

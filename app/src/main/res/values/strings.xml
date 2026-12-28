@@ -40,6 +40,32 @@
     <!-- When the sheet was closed before the save was done. -->
     <string name="share_not_saved">Your link wasn\'t bookmarked. Share it again to see why.</string>
 
+    <string name="widget_happening_now_description">The headlines developers are talking about.</string>
+    <string name="widget_happening_now_empty">Open daily.dev for the latest headlines</string>
+    <string name="streak">Reading streak</string>
+    <string name="widget_streak_description">Your streak, and whether today still needs a post.</string>
+    <string name="widget_streak_safe">You\'re set for today</string>
+    <string name="widget_streak_due">Read a post today</string>
+    <string name="widget_streak_unknown">Open daily.dev to update</string>
+    <string name="widget_streak_empty">Open daily.dev to see your streak</string>
+    <!-- Read out by TalkBack, with the message that is on the widget. -->
+    <string name="widget_streak_spoken_unknown">Reading streak. %1$s</string>
+    <plurals name="widget_streak_spoken">
+        <item quantity="one">Reading streak, %1$d day. %2$s</item>
+        <item quantity="other">Reading streak, %1$d days. %2$s</item>
+    </plurals>
+    <string name="widget_briefing_description">Your latest briefing, one tap away.</string>
+    <string name="widget_briefing_ready">Your briefing is ready</string>
+    <string name="widget_briefing_empty">Open daily.dev for your briefing</string>
+
+    <!-- What the widget picker shows. -->
+    <string name="widget_sample_headline_1">The stories developers are talking about right now</string>
+    <string name="widget_sample_headline_2">New releases, outages and security news as they break</string>
+    <string name="widget_sample_time_1" translatable="false">9:41</string>
+    <string name="widget_sample_time_2" translatable="false">9:26</string>
+    <string name="widget_sample_streak" translatable="false">12</string>
+    <string name="widget_sample_date">Dec 28</string>
+
     <!-- What the member may call a page when asking the assistant for it. -->
     <string-array name="happening_now_names">
         <item>Happening Now</item>

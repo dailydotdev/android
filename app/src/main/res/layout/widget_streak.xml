@@ -1,0 +1,51 @@
+<!-- The texts are what the widget picker shows. The widget replaces them all. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:paddingHorizontal="@dimen/widget_padding_side"
+    android:paddingVertical="@dimen/widget_padding">
+
+    <TextView
+        android:id="@+id/title"
+        style="@style/WidgetTitle"
+        android:text="@string/streak" />
+
+    <!-- The count takes the room the texts leave, and shrinks to it. -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <ImageView
+            android:id="@+id/icon"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_gravity="start|center_vertical"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_streak_read" />
+
+        <TextView
+            android:id="@+id/count"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_marginStart="36dp"
+            android:autoSizeMaxTextSize="44sp"
+            android:autoSizeMinTextSize="12sp"
+            android:autoSizeTextType="uniform"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="start|center_vertical"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="@string/widget_sample_streak"
+            android:textColor="@color/widget_text" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/message"
+        style="@style/WidgetNote"
+        android:maxLines="2"
+        android:text="@string/widget_streak_safe" />
+</LinearLayout>

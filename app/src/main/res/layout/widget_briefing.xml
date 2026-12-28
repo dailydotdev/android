@@ -1,0 +1,31 @@
+<!-- The texts are what the widget picker shows. The widget replaces them all. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:paddingHorizontal="@dimen/widget_padding_side"
+    android:paddingVertical="@dimen/widget_padding"
+    tools:ignore="UseCompatTextViewDrawableXml">
+
+    <TextView
+        style="@style/WidgetTitle"
+        android:drawableStart="@drawable/ic_briefing"
+        android:text="@string/briefing" />
+
+    <TextView
+        android:id="@+id/title"
+        style="@style/WidgetBody"
+        android:layout_height="0dp"
+        android:layout_marginTop="@dimen/widget_gap"
+        android:layout_weight="1"
+        android:text="@string/widget_briefing_ready" />
+
+    <TextView
+        android:id="@+id/date"
+        style="@style/WidgetNote"
+        android:layout_marginTop="@dimen/widget_gap"
+        android:text="@string/widget_sample_date" />
+</LinearLayout>

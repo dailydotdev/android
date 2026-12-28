@@ -146,6 +146,48 @@
         </service>
 
         <receiver
+            android:name=".HappeningNowWidget"
+            android:exported="false"
+            android:label="@string/happening_now">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_happening_now_info" />
+        </receiver>
+
+        <receiver
+            android:name=".StreakWidget"
+            android:exported="false"
+            android:label="@string/streak">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_streak_info" />
+        </receiver>
+
+        <receiver
+            android:name=".BriefingWidget"
+            android:exported="false"
+            android:label="@string/briefing">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_briefing_info" />
+        </receiver>
+
+        <receiver
             android:name=".UpdateReceiver"
             android:exported="false">
             <intent-filter>

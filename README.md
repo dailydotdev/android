@@ -59,6 +59,12 @@ Android checks that `daily.dev` links are ours by the signing key, so on a debug
 adb shell pm set-app-links --package dev.daily 1 daily.dev
 ```
 
+## Widgets
+
+Happening Now, Reading streak and Briefing (`DailyWidget.kt` and the three next to it) draw what `WidgetStore` has. The headlines need no session, so that widget loads them by itself every 30 minutes. The streak and the briefing come from `WidgetSync`, when a page opens and when the app is left; signing out clears them.
+
+Never schedule work with WorkManager from a widget. When its queue is empty it disables one of its components, the system answers by updating every widget, and that schedules the work again.
+
 ## Outside the repo
 
 - **Google sign-in**: an Android OAuth client for `dev.daily` with the SHA-1 of every key the app is signed with (Play App Signing, upload, debug), in the Google Cloud project of `GOOGLE_SERVER_CLIENT_ID`. Without it Google falls back to the browser.
