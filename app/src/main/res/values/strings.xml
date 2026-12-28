@@ -69,6 +69,39 @@
     <string name="widget_sample_streak" translatable="false">12</string>
     <string name="widget_sample_date">Dec 28</string>
 
+    <!-- The kinds of notification in the system's settings. -->
+    <string name="channel_messages">Direct messages</string>
+    <string name="channel_comments">Comments and mentions</string>
+    <string name="channel_posts">Posts</string>
+    <string name="channel_reminders">Reminders</string>
+    <string name="channel_briefings">Briefings</string>
+    <string name="channel_player">Briefing player</string>
+    <string name="channel_other">Other updates</string>
+
+    <!-- Buttons on a push. -->
+    <string name="push_reply">Reply</string>
+    <string name="push_comment">Comment</string>
+    <string name="push_accept">Accept</string>
+    <string name="push_decline">Decline</string>
+    <string name="push_upvote">Upvote</string>
+    <string name="push_bookmark">Bookmark</string>
+    <string name="push_remind_in_an_hour">Remind me in 1 hour</string>
+    <string name="push_remind_tomorrow">Remind me tomorrow</string>
+    <string name="push_follow_back">Follow back</string>
+    <string name="push_listen">Listen</string>
+    <string name="push_write_reply">Write a reply</string>
+    <string name="push_add_comment">Add a comment</string>
+    <string name="push_you">You</string>
+
+    <!-- When a button did not do its work. -->
+    <string name="push_reply_failed">Your reply wasn\'t sent</string>
+    <string name="push_reply_uncertain">Your reply may not have been sent</string>
+    <string name="push_comment_failed">Your comment wasn\'t posted</string>
+    <string name="push_comment_uncertain">Your comment may not have been posted</string>
+    <string name="push_action_failed">%s didn\'t go through</string>
+    <string name="push_check">Tap to check in the app.</string>
+    <string name="push_log_in">Tap to log in and try again.</string>
+
     <!-- What the member may call a page when asking the assistant for it. -->
     <string-array name="happening_now_names">
         <item>Happening Now</item>

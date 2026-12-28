@@ -23,6 +23,9 @@ object Links {
 
     fun post(slug: String): Uri = Config.baseUri.buildUpon().path("posts").appendPath(slug).build()
 
+    fun messages(userId: String): Uri =
+        page("messages").buildUpon().appendPath(userId).build()
+
     fun compose(link: String): Uri =
         page("squads/create").buildUpon().appendQueryParameter("link", link).build()
 

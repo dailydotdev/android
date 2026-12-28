@@ -78,6 +78,20 @@ Happening Now, Reading streak and Briefing (`DailyWidget.kt` and the three next 
 
 Never schedule work with WorkManager from a widget. When its queue is empty it disables one of its components, the system answers by updating every widget, and that schedules the work again.
 
+## Buttons on a push
+
+The API names a push's `category`, `type` and target in its data (`src/onesignal.ts` in `daily-api`; the names are in `shared/.../PushActions.kt`, and the iOS app has the same ones). `PushNotification.customize` turns that into a channel, a conversation for direct messages, and buttons that work without opening the app: `PushActionReceiver` hands a tap to `PushActionWorker`, which asks the API with the page's session. A reply to a direct message goes to the chat server itself (`ChatMessage.kt`).
+
+Text is never sent twice. When it may not have arrived, a notification says so and brings the text back.
+
+A debug build shows a push without OneSignal. The buttons are real: they act as whoever is signed in, on the target given.
+
+```
+adb shell "am broadcast -n dev.daily/.DebugPushReceiver --es category daily.comment --es type comment_reply --es targetId COMMENT_ID --es title 'New reply' --es body 'Nice post' --es link dailydev://posts/POST_ID"
+```
+
+To answer direct messages through another chat server, build with `-PapiUrl=http://10.0.2.2:5000/ -PchatUrl=ws://10.0.2.2:5280/ws`.
+
 ## Outside the repo
 
 - **Google sign-in**: an Android OAuth client for `dev.daily` with the SHA-1 of every key the app is signed with (Play App Signing, upload, debug), in the Google Cloud project of `GOOGLE_SERVER_CLIENT_ID`. Without it Google falls back to the browser.

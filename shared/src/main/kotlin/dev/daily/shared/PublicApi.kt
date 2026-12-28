@@ -30,7 +30,7 @@ object PublicApi {
         variables: JSONObject,
         headers: Map<String, String> = emptyMap(),
     ): JSONObject = runInterruptible(Dispatchers.IO) {
-        val body = JSONObject().put("query", query).put("variables", variables).toString()
+        val body = JSONObject().put("query", query).put("variables", variables).toString().toByteArray()
         val connection = URL(url + "graphql").openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
@@ -39,7 +39,10 @@ object PublicApi {
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json")
             headers.forEach(connection::setRequestProperty)
-            connection.outputStream.use { it.write(body.toByteArray()) }
+            // Without a length up front the system may quietly send it again on
+            // a lost connection, and post a comment twice.
+            connection.setFixedLengthStreamingMode(body.size)
+            connection.outputStream.use { it.write(body) }
             // GraphQL says what is wrong in the body, whatever the status.
             val stream = if (connection.responseCode < 400) connection.inputStream else connection.errorStream
             val text = stream?.bufferedReader()?.use { it.readText() }

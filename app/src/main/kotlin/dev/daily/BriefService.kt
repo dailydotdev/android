@@ -247,7 +247,7 @@ class BriefService : MediaSessionService() {
         super.onCreate()
         val notifications = DefaultMediaNotificationProvider.Builder(this)
             .setChannelId("briefing")
-            .setChannelName(R.string.briefing)
+            .setChannelName(R.string.channel_player)
             .build()
         notifications.setSmallIcon(R.drawable.ic_stat_onesignal_default)
         setMediaNotificationProvider(notifications)
