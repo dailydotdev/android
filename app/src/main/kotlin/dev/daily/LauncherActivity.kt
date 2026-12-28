@@ -209,6 +209,7 @@ class LauncherActivity : ComponentActivity() {
             }
         }
         isTabOpen = false
+        HappeningNowWidget.refreshIfPlaced(this)
     }
 
     override fun onPause() {
@@ -503,6 +504,7 @@ class LauncherActivity : ComponentActivity() {
             if (!didShellFail) {
                 showOffline(false)
                 memberSync.run()
+                // Again after a load that failed: the connection may be back.
                 HappeningNowWidget.refreshIfPlaced(this@LauncherActivity)
             }
         }

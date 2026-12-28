@@ -25,6 +25,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowSettings
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -221,6 +222,8 @@ class WidgetTest {
         assertTrue(HappeningNowWidget.isStale(now.minusSeconds(1800), now))
         // The clock was wrong then.
         assertTrue(HappeningNowWidget.isStale(now.plusSeconds(86_400), now))
+        // Opening the app does not wait after a load that failed.
+        assertTrue(HappeningNowWidget.isStale(now, now, Duration.ZERO))
     }
 
     private fun rows(width: Float, height: Float): Int =

@@ -125,15 +125,15 @@ class HappeningNowWidget : DailyWidget() {
             loadedAt > now || Duration.between(loadedAt, now) >= life
 
         // For the app: whoever opens it has a connection now, which the widget
-        // may not have had. On the main thread, as the receivers are.
+        // may not have had just before. On the main thread, as the receivers are.
         fun refreshIfPlaced(context: Context) {
             val ids = context.getSystemService<AppWidgetManager>()
                 ?.getAppWidgetIds(ComponentName(context, HappeningNowWidget::class.java))
-            if (ids != null && ids.isNotEmpty()) refreshIfStale(context)
+            if (ids != null && ids.isNotEmpty()) refreshIfStale(context, retry = Duration.ZERO)
         }
 
         // The load under way, or null when there is no need for one.
-        private fun refreshIfStale(context: Context): Job? {
+        private fun refreshIfStale(context: Context, retry: Duration = this.retry): Job? {
             loading?.takeIf(Job::isActive)?.let { return it }
             val store = WidgetStore(context)
             val now = Instant.now()
