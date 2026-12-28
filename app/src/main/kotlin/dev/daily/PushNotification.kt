@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
@@ -21,17 +22,26 @@ import dev.daily.shared.PushDetails
 class PushService : INotificationServiceExtension {
     override fun onNotificationReceived(event: INotificationReceivedEvent) {
         val push = event.notification
-        val details = PushDetails(push.additionalData, push.launchURL)
+        val pushed = PushDetails(push.additionalData, push.launchURL)
+        if (PushChannel.of(pushed)?.isOff(event.context) == true) {
+            // Android would hide the push itself, but not the header OneSignal
+            // puts over a stack: that one is in a channel of its own.
+            event.preventDefault(true)
+            return
+        }
+        // Its buttons are for whoever it came for, not for who is there later.
+        val details = pushed.copy(recipientId = pushed.recipientId ?: Prefs(event.context).memberId)
         push.setExtender { builder ->
             // The id is only final here: a push that replaces another one takes
             // over its id after this method has returned.
-            PushNotification.customize(event.context, builder, details, push.androidNotificationId)
+            PushNotification.customize(event.context, builder, details, push.androidNotificationId, push.notificationId)
         }
     }
 }
 
 object PushNotification {
     const val TEXT = "text"
+    const val PUSH_ID = "dev.daily.PUSH_ID"
     private const val DIRECT_MESSAGE = "direct_message"
 
     // Where OneSignal puts a push it shows again: after a restart, or when it is
@@ -44,8 +54,10 @@ object PushNotification {
         builder: NotificationCompat.Builder,
         details: PushDetails,
         id: Int,
+        pushId: String? = null,
     ): NotificationCompat.Builder {
         val plain = builder.build()
+        builder.addExtras(Bundle().apply { putString(PUSH_ID, pushId) })
         val channel = PushChannel.of(details)
         if (channel != null) {
             builder.setChannelId(channel.id)
@@ -62,7 +74,7 @@ object PushNotification {
             Conversations.style(context, builder, plain, targetId)
         }
         val buttons = details.category?.actions.orEmpty()
-            .mapNotNull { action -> action(context, action, details, id)?.let { action to it } }.toMap()
+            .mapNotNull { action -> action(context, action, details, id, pushId)?.let { action to it } }.toMap()
         val actions = buttons.values
         if (actions.isNotEmpty()) {
             // Buttons the API sent for apps without ours.
@@ -112,12 +124,13 @@ object PushNotification {
         action: PushAction,
         details: PushDetails,
         id: Int,
+        pushId: String?,
     ): NotificationCompat.Action? {
         val intent = if (action.opensApp) {
-            listen(context, page(details) ?: return null, id)
+            listen(context, page(details) ?: return null, id, pushId)
         } else {
             if (details.targetId == null) return null
-            tap(context, action, details, id)
+            tap(context, PushTap(action, details, id, pushId = pushId))
         }
         return NotificationCompat.Action.Builder(icon(action), context.getString(label(action)), intent)
             // They act as the member, so not from a locked phone.
@@ -142,25 +155,26 @@ object PushNotification {
 
     // The push's id and the action's name keep the intents of two buttons
     // apart: extras alone do not.
-    private fun tap(context: Context, action: PushAction, details: PushDetails, id: Int): PendingIntent =
+    private fun tap(context: Context, tap: PushTap): PendingIntent =
         PendingIntentCompat.getBroadcast(
             context,
-            id,
-            PushTap(action, details, id).putInto(Intent(context, PushActionReceiver::class.java)),
+            tap.notificationId,
+            tap.putInto(Intent(context, PushActionReceiver::class.java)),
             PendingIntent.FLAG_UPDATE_CURRENT,
             // The system writes the text into it. No one else can: it names our
             // own receiver.
-            action.takesText,
+            tap.action.takesText,
         )!!
 
     // An activity straight away: Android stops a receiver from opening one.
-    private fun listen(context: Context, page: Uri, id: Int): PendingIntent = PendingIntentCompat.getActivity(
+    private fun listen(context: Context, page: Uri, id: Int, pushId: String?): PendingIntent = PendingIntentCompat.getActivity(
         context,
         id,
         Intent(context, LinkActivity::class.java)
             .setAction(Intent.ACTION_VIEW)
             .setData(page.buildUpon().appendQueryParameter("listen", "true").build())
-            .putExtra(LinkActivity.PUSH_ID, id)
+            .putExtra(LinkActivity.NOTIFICATION_ID, id)
+            .putExtra(PUSH_ID, pushId)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         PendingIntent.FLAG_UPDATE_CURRENT,
         false,

@@ -89,8 +89,18 @@ class PushActionRunner(
             throw Unanswered(failure)
         }
 
-        // Counts and the other side's push, which the web app reports as well.
-        return { isLast ->
+        return report(userId, text)
+    }
+
+    // What `run` returns, for a run that was cut off after the text went out.
+    fun afterwards(tap: PushTap): (suspend (isLast: Boolean) -> Unit)? {
+        val id = tap.details.targetId ?: return null
+        return if (tap.details.category == PushCategory.MESSAGE) report(id, tap.text?.trim().orEmpty()) else null
+    }
+
+    // Counts and the other side's push, which the web app reports as well.
+    private fun report(userId: String, text: String): suspend (Boolean) -> Unit =
+        { isLast ->
             perform(
                 """
                 mutation Sent(${'$'}id: ID!, ${'$'}preview: String) {
@@ -107,7 +117,6 @@ class PushActionRunner(
                 )
             }
         }
-    }
 
     // Threads are one level deep: an answer to an answer goes under the first
     // comment and names who it is for, as on the web.

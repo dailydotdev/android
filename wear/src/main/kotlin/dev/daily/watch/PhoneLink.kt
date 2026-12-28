@@ -105,10 +105,13 @@ class PhoneLink(private val context: Context) {
 // streak complication does not wait for the app to be opened.
 class PhoneUpdates : WearableListenerService() {
     override fun onDataChanged(events: DataEventBuffer) {
-        val snapshot = events.filter { it.type == DataEvent.TYPE_CHANGED }
-            .mapNotNull { PhoneLink.snapshotOf(it.dataItem) }
-            .lastOrNull() ?: return
+        val last = events.lastOrNull { it.dataItem.uri.path == WatchLayer.SNAPSHOT_PATH } ?: return
+        // The phone never deletes it. The system does, with the phone app.
+        val isGone = last.type == DataEvent.TYPE_DELETED
+        val snapshot = if (isGone) null else PhoneLink.snapshotOf(last.dataItem) ?: return
         // Not on the main thread, and the process may end once this returns.
-        runBlocking(Dispatchers.Main) { daily.model.receive(snapshot) }
+        runBlocking(Dispatchers.Main) {
+            if (snapshot == null) daily.model.forgetMember() else daily.model.receive(snapshot)
+        }
     }
 }

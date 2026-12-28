@@ -15,6 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.time.Instant
+import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class)
@@ -43,6 +44,17 @@ class WatchSyncTest {
     }
 
     @Test
+    fun `a post that is bookmarked already is not saved again`() {
+        assertEquals(
+            "query WatchSaved(\$id0: ID!, \$id1: ID!) { p0: post(id: \$id0) { bookmarked } p1: post(id: \$id1) { bookmarked } }",
+            WatchSync.savedQuery(2),
+        )
+        assertEquals("b", WatchSync.savedVariables(listOf("a", "b")).getString("id1"))
+        val answer = JSONObject("""{"p0":{"bookmarked":true},"p1":{"bookmarked":false},"p2":{"bookmarked":null}}""")
+        assertEquals(listOf("b", "c"), WatchSync.newPosts(listOf("a", "b", "c"), answer))
+    }
+
+    @Test
     fun `a phone without Google Play services goes on without a watch`() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         withContext(Dispatchers.Default) {
@@ -55,12 +67,13 @@ class WatchSyncTest {
 
     @Test
     fun `a member can have streaks off`() {
+        val today = LocalDate.of(2026, 12, 28)
         val on = JSONObject(
             """{"whoami":{"id":"u1"},"userStreak":{"current":3,"lastViewAt":"2026-12-28T09:00:00Z","weekStart":0}}""",
         )
         assertEquals(
-            WatchSync.Member("u1", StreakSnapshot(3, Instant.parse("2026-12-28T09:00:00Z"), 0)),
-            WatchSync.memberFrom(on),
+            WatchSync.Member("u1", StreakSnapshot(3, Instant.parse("2026-12-28T09:00:00Z"), 0, today)),
+            WatchSync.memberFrom(on, today),
         )
         assertEquals(
             WatchSync.Member("u1", null),

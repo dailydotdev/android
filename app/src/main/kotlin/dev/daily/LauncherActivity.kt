@@ -503,6 +503,7 @@ class LauncherActivity : ComponentActivity() {
             if (!didShellFail) {
                 showOffline(false)
                 memberSync.run()
+                HappeningNowWidget.refreshIfPlaced(this@LauncherActivity)
             }
         }
 
@@ -670,6 +671,7 @@ class LauncherActivity : ComponentActivity() {
                 if (prefs.memberId != it) {
                     (application as DailyApplication).forgetMember()
                     prefs.memberId = it
+                    memberSync.run()
                 }
                 Push.identify(it, prefs, report)
             }

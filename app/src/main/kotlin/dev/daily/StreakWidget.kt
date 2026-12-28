@@ -52,10 +52,12 @@ class StreakWidget : DailyWidget() {
     }
 
     private fun views(context: Context, now: Instant, hasTitle: Boolean): RemoteViews {
-        val streak = WidgetStore(context).streak
+        val store = WidgetStore(context)
+        val streak = store.streak
         val state = streak?.stateAt(now) ?: State.UNKNOWN
         val message = context.getString(
             when {
+                streak == null && store.isStreakOff -> R.string.widget_streak_off
                 streak == null -> R.string.widget_streak_empty
                 state == State.SAFE -> R.string.widget_streak_safe
                 state == State.DUE -> R.string.widget_streak_due

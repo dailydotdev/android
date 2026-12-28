@@ -61,6 +61,7 @@ fun PostScreen(key: String, model: WatchModel, speaker: Speaker, listen: (List<S
         post?.let(model::markRead)
     }
 
+    val readOnPhone = rememberReadOnPhone(key, model)
     when (val known = post) {
         null -> GlowingList(Brand.cabbage) {
             item {
@@ -71,6 +72,11 @@ fun PostScreen(key: String, model: WatchModel, speaker: Speaker, listen: (List<S
                 } else {
                     Loading()
                 }
+            }
+            // The post of a private squad is only for the phone, which is
+            // signed in.
+            if (isMissing) {
+                item { WideButton(stringResource(R.string.read_on_phone), R.drawable.ic_phone, onClick = readOnPhone) }
             }
         }
         else -> Post(known, model, speaker, listen)
@@ -84,9 +90,7 @@ private fun Post(
     speaker: Speaker,
     listen: (List<Speaker.Item>, String) -> Unit,
 ) {
-    var isOpened by remember { mutableStateOf(false) }
-    var isUnreachable by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    val readOnPhone = rememberReadOnPhone(post.post, model)
 
     GlowingList(Brand.cabbage) {
         item {
@@ -131,13 +135,17 @@ private fun Post(
             item { SaveButton(post, model) }
         }
         item {
-            WideButton(stringResource(R.string.read_on_phone), R.drawable.ic_phone) {
-                scope.launch {
-                    if (model.openOnPhone(post)) isOpened = true else isUnreachable = true
-                }
-            }
+            WideButton(stringResource(R.string.read_on_phone), R.drawable.ic_phone, onClick = readOnPhone)
         }
     }
+}
+
+// Opens a post on the phone, and says how that went.
+@Composable
+private fun rememberReadOnPhone(key: String, model: WatchModel): () -> Unit {
+    var isOpened by remember { mutableStateOf(false) }
+    var isUnreachable by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     val lookAtPhone = stringResource(R.string.look_at_phone)
     val openedStyle = OpenOnPhoneDialogDefaults.curvedTextStyle
@@ -153,6 +161,11 @@ private fun Post(
         onDismissRequest = { isUnreachable = false },
         curvedText = { confirmationDialogCurvedText(unreachable, unreachableStyle) },
     )
+    return {
+        scope.launch {
+            if (model.openOnPhone(key)) isOpened = true else isUnreachable = true
+        }
+    }
 }
 
 @Composable

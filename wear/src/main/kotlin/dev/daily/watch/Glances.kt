@@ -23,7 +23,6 @@ import androidx.wear.watchface.complications.datasource.TimeInterval
 import androidx.wear.watchface.complications.datasource.TimelineEntry
 import dev.daily.shared.StreakSnapshot
 import dev.daily.shared.WatchLink
-import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -32,7 +31,7 @@ import java.time.ZoneId
 class HeadlineComplication : SuspendingComplicationDataSourceService() {
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
         val model = daily.model
-        withTimeoutOrNull(WatchModel.GLANCE_TIMEOUT_MS) { model.refresh(WatchModel.GLANCE_LIFETIME_MS) }
+        model.refreshForGlance()
         val headline = model.headlines.firstOrNull()
         return data(
             request.complicationType,

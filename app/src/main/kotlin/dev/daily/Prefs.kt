@@ -32,6 +32,11 @@ class Prefs(context: Context) {
         get() = store.getString("member_id", null)
         set(value) = store.edit { putString("member_id", value) }
 
+    // The last work whose text went out, in case it is started over.
+    var sentWork: String?
+        get() = store.getString("sent_work", null)
+        set(value) = store.edit(commit = true) { putString("sent_work", value) }
+
     // Survives the process: signing in can take a while in the browser.
     var pendingHandoff: String?
         get() = store.getString("pending_handoff", null)

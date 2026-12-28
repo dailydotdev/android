@@ -70,6 +70,19 @@ object Push : INotificationClickListener {
         }
     }
 
+    // From now on pushes for the member go to their other devices only. Does
+    // nothing when no one is known here.
+    fun forget() = ifStarted { OneSignal.logout() }
+
+    fun clear() = ifStarted { OneSignal.Notifications.clearAllNotifications() }
+
+    private fun ifStarted(work: () -> Unit) = try {
+        work()
+    } catch (error: IllegalStateException) {
+        Log.i(TAG, "OneSignal did not start: ${error.message}")
+        Unit
+    }
+
     override fun onClick(event: INotificationClickEvent) {
         val actionId = event.result.actionId ?: return
         val page = actionUrl(actionId, event.notification.additionalData) ?: return
@@ -99,26 +112,35 @@ object Push : INotificationClickListener {
 
     // Takes a push that was dealt with off the screen.
     fun dismiss(context: Context, id: Int) {
-        try {
-            // Not just by its id: OneSignal also closes the stack the push was
-            // in, and would show the push again after a restart.
-            OneSignal.Notifications.removeNotification(id)
-        } catch (error: IllegalStateException) {
-            Log.i(TAG, "OneSignal did not start: ${error.message}")
-        }
+        // Not just by its id: OneSignal also closes the stack the push was in,
+        // and would show the push again after a restart.
+        ifStarted { OneSignal.Notifications.removeNotification(id) }
         // One it does not know, or knows as gone already, it leaves alone.
         context.getSystemService<NotificationManager>()?.cancel(id)
     }
 
-    fun isReplaced(context: Context, id: Int, tappedAt: Long): Boolean =
+    // By OneSignal's own id of the push: it also shows the same one anew, when
+    // that is the last one left of a stack.
+    fun isReplaced(context: Context, tap: PushTap): Boolean {
+        val shown = showing(context, tap.notificationId) ?: return false
+        val pushId = shown.notification.extras.getString(PushNotification.PUSH_ID)
+        return if (pushId == null || tap.pushId == null) shown.postTime > tap.tappedAt else pushId != tap.pushId
+    }
+
+    // The push's own id is something only we know: any app can start the
+    // activity that asks.
+    fun isShowing(context: Context, id: Int, pushId: String): Boolean =
+        showing(context, id)?.notification?.extras?.getString(PushNotification.PUSH_ID) == pushId
+
+    private fun showing(context: Context, id: Int) =
         context.getSystemService<NotificationManager>()?.activeNotifications.orEmpty()
-            .any { it.id == id && it.tag == null && it.postTime > tappedAt }
+            .firstOrNull { it.id == id && it.tag == null }
 
     // One that was answered in place. Android then keeps it, whatever the app
     // says, until the app has posted it anew.
     suspend fun dismissAnswered(context: Context, id: Int) {
         val manager = context.getSystemService<NotificationManager>() ?: return
-        manager.activeNotifications.firstOrNull { it.id == id && it.tag == null }?.let {
+        showing(context, id)?.let {
             val same = Notification.Builder.recoverBuilder(context, it.notification)
             manager.notify(id, same.setOnlyAlertOnce(true).build())
             // A cancel right behind it would overtake it.

@@ -22,10 +22,7 @@ data class WatchPost(
 ) {
     // What "Read on phone" opens there: the phone app takes daily.dev links.
     val url: Uri
-        get() = Uri.Builder().scheme("https").authority("daily.dev").path("posts").appendPath(post)
-            .appendQueryParameter("utm_source", "android")
-            .appendQueryParameter("utm_campaign", "watch")
-            .build()
+        get() = url(post)
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("post", post).put("title", title).put("summary", summary)
@@ -63,6 +60,13 @@ data class WatchPost(
                 publishedAt = json.date("publishedAt"),
             )
         }
+
+        // `post` is a slug or an id.
+        fun url(post: String): Uri =
+            Uri.Builder().scheme("https").authority("daily.dev").path("posts").appendPath(post)
+                .appendQueryParameter("utm_source", "android")
+                .appendQueryParameter("utm_campaign", "watch")
+                .build()
 
         // One post by slug or id. A private one is not found.
         suspend fun load(post: String, url: String = PublicApi.URL): WatchPost? = fromData(
@@ -126,10 +130,10 @@ data class WatchPublicFeed(val headlines: List<WatchHeadline>, val popular: List
                         ?.let { WatchPost.fromNode(it, node.text("headline")) }
                         ?: return@mapNotNull null,
                 )
-            },
+            }.distinctBy(WatchHeadline::id),
             // A row without a TLDR has nothing to open on a watch.
             popular = data.nodes("popular").mapNotNull { WatchPost.fromNode(it) }
-                .filter { it.summary.isNotEmpty() },
+                .filter { it.summary.isNotEmpty() }.distinctBy(WatchPost::id),
         )
 
         fun fromJson(json: JSONObject) = WatchPublicFeed(

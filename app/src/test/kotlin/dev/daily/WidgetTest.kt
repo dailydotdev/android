@@ -59,10 +59,11 @@ class WidgetTest {
                 "briefingPosts":{"edges":[
                     {"node":{"id":"b1","slug":null,"content":"## Must know\n\n- **Rust 2** is out. [Read more](https://x.y)\n- Second","createdAt":"2026-12-30T18:00:00.000Z"}}]}}""",
         )
-        assertEquals(member, WidgetSync.fromData(answer))
+        val today = LocalDate.of(2026, 12, 30)
+        assertEquals(member.copy(streak = streak.copy(checkedOn = today)), WidgetSync.fromData(answer, today))
 
-        val nothingYet = JSONObject("""{"userStreak":null,"briefingPosts":{"edges":[]}}""")
-        assertEquals(WidgetSync.signedOut, WidgetSync.fromData(nothingYet))
+        val streakOff = JSONObject("""{"userStreak":null,"briefingPosts":{"edges":[]}}""")
+        assertEquals(WidgetSync.signedOut.copy(isStreakOff = true), WidgetSync.fromData(streakOff))
     }
 
     @Test
@@ -161,6 +162,14 @@ class WidgetTest {
         assertTrue(
             DailyWidget.time(context, Instant.parse("2026-12-29T23:59:00Z"), now).startsWith("Dec 29"),
         )
+    }
+
+    @Test
+    fun `a member without streaks is not sent to the app for one`() {
+        WidgetSync.publish(context, WidgetSync.signedOut.copy(isStreakOff = true))
+        assertEquals("Reading streaks are off", show(StreakWidget(), 160f, 160f).text(R.id.message))
+        WidgetSync.publish(context, WidgetSync.signedOut)
+        assertEquals("Open daily.dev to see your streak", show(StreakWidget(), 160f, 160f).text(R.id.message))
     }
 
     @Test

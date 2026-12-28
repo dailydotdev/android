@@ -40,6 +40,10 @@ class WidgetStore(context: Context) {
         get() = read("streak") { StreakSnapshot.fromJson(JSONObject(it)) }
         set(value) = write("streak", value?.toJson()?.toString())
 
+    var isStreakOff: Boolean
+        get() = store.getBoolean("streak_off", false)
+        set(value) = store.edit { putBoolean("streak_off", value) }
+
     var briefing: Briefing?
         get() = read("briefing") { Briefing.fromJson(JSONObject(it)) }
         set(value) = write("briefing", value?.toJson()?.toString())
@@ -51,6 +55,11 @@ class WidgetStore(context: Context) {
     var headlinesLoadedAt: Instant
         get() = Instant.ofEpochMilli(store.getLong("headlines_loaded_at", 0))
         set(value) = store.edit { putLong("headlines_loaded_at", value.toEpochMilli()) }
+
+    // Also a load that failed.
+    var headlinesTriedAt: Instant
+        get() = Instant.ofEpochMilli(store.getLong("headlines_tried_at", 0))
+        set(value) = store.edit { putLong("headlines_tried_at", value.toEpochMilli()) }
 
     // What cannot be read is as good as nothing: the next answer replaces it.
     private fun <T> read(key: String, parse: (String) -> T?): T? = try {

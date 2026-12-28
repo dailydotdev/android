@@ -4,6 +4,13 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import androidx.core.content.edit
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataEvent
@@ -33,6 +40,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.time.LocalDate
 import kotlin.math.abs
 
 // Gives the watch app what only a session can get, and saves the posts it asks
@@ -57,9 +65,13 @@ class WatchSync(private val context: Context) {
         }
     }
 
+    val hasSaves: Boolean get() = !saves.isEmpty
+
     private suspend fun sync(request: Byte) {
         val client = Wearable.getDataClient(context)
         takeSaves(client)
+        // The watch has forgotten about these, and what follows may be cut off.
+        if (hasSaves) WatchSavesWorker.enqueue(context)
         if (request == WatchLayer.REFRESH_ALL) {
             // Before the API is asked, which may be out of reach.
             sent()?.let { send(client, it) }
@@ -68,17 +80,17 @@ class WatchSync(private val context: Context) {
             // The member may have changed since the last time, so this is asked
             // even when the feed is recent.
             val member = memberFrom(ReaderApi.request(MEMBER_QUERY)) ?: return
-            val hasSaved = saves.drain(member.id, ::save)
+            val saved = saves.drain(member.id, ::save)
             val sent = sent()?.takeIf { it.memberId == member.id }
             val isRecent = abs(System.currentTimeMillis() - store.getLong(FEED_AT, 0)) < FEED_LIFETIME_MS
-            val snapshot = if (sent != null && isRecent && !hasSaved && request != WatchLayer.REFRESH_NOW) {
-                sent
+            if (sent != null && isRecent && request != WatchLayer.REFRESH_NOW) {
+                // A new feed is in another order, under the member's finger.
+                sendIfNew(client, sent.copy(savedIds = sent.savedIds + saved, streak = member.streak))
             } else {
                 val feed = feedFrom(ReaderApi.request(FEED_QUERY))
-                store.edit { putLong(FEED_AT, System.currentTimeMillis()) }
-                WatchSnapshot(member.id, feed.posts, feed.savedIds, brief = feed.brief)
+                val snapshot = WatchSnapshot(member.id, feed.posts, feed.savedIds, member.streak, feed.brief)
+                if (sendIfNew(client, snapshot)) store.edit { putLong(FEED_AT, System.currentTimeMillis()) }
             }
-            sendIfNew(client, snapshot.copy(streak = member.streak))
         } catch (_: ReaderApi.Failure.SignedOut) {
             // The next member to sign in must not get this one's saves.
             saves.clear()
@@ -117,9 +129,15 @@ class WatchSync(private val context: Context) {
 
     private suspend fun save(postIds: List<String>) {
         try {
+            // Bookmarking one again would move it to the last used folder.
+            val known = ReaderApi.request(savedQuery(postIds.size), savedVariables(postIds))
+            val new = newPosts(postIds, known)
+            if (new.isEmpty()) {
+                return
+            }
             ReaderApi.request(
                 SAVE_MUTATION,
-                JSONObject().put("data", JSONObject().put("postIds", JSONArray(postIds))),
+                JSONObject().put("data", JSONObject().put("postIds", JSONArray(new))),
             )
         } catch (error: ReaderApi.Failure.Rejected) {
             // Asking again would get the same answer, but one post that is
@@ -129,11 +147,11 @@ class WatchSync(private val context: Context) {
         }
     }
 
-    private suspend fun sendIfNew(client: DataClient, snapshot: WatchSnapshot) {
-        if (snapshot != sent()) send(client, snapshot)
-    }
+    // False when the watch does not have it.
+    private suspend fun sendIfNew(client: DataClient, snapshot: WatchSnapshot): Boolean =
+        snapshot == sent() || send(client, snapshot)
 
-    private suspend fun send(client: DataClient, snapshot: WatchSnapshot) {
+    private suspend fun send(client: DataClient, snapshot: WatchSnapshot): Boolean =
         orNull {
             val request = PutDataMapRequest.create(WatchLayer.SNAPSHOT_PATH).apply {
                 dataMap.putByteArray(WatchLayer.SNAPSHOT, snapshot.pack())
@@ -142,8 +160,7 @@ class WatchSync(private val context: Context) {
             }
             client.putDataItem(request.asPutDataRequest().setUrgent()).await()
             store.edit { putString(SENT, snapshot.toJson().toString()) }
-        }
-    }
+        } != null
 
     private fun sent(): WatchSnapshot? = try {
         store.getString(SENT, null)?.let { WatchSnapshot.fromJson(JSONObject(it)) }
@@ -196,7 +213,20 @@ class WatchSync(private val context: Context) {
             mutation WatchSave(${'$'}data: AddBookmarkInput!) { addBookmarks(data: ${'$'}data) { postId } }
         """
 
-        fun memberFrom(data: JSONObject): Member? {
+        // One answer for all of them, named p0, p1 and so on.
+        fun savedQuery(count: Int): String {
+            val variables = (0 until count).joinToString { "\$id$it: ID!" }
+            val posts = (0 until count).joinToString(" ") { "p$it: post(id: \$id$it) { bookmarked }" }
+            return "query WatchSaved($variables) { $posts }"
+        }
+
+        fun savedVariables(postIds: List<String>) =
+            JSONObject().apply { postIds.forEachIndexed { index, id -> put("id$index", id) } }
+
+        fun newPosts(postIds: List<String>, data: JSONObject): List<String> =
+            postIds.filterIndexed { index, _ -> data.optJSONObject("p$index")?.optBoolean("bookmarked") != true }
+
+        fun memberFrom(data: JSONObject, today: LocalDate = LocalDate.now()): Member? {
             return Member(
                 id = data.optJSONObject("whoami")?.text("id") ?: return null,
                 // None for a member who turned streaks off.
@@ -205,6 +235,7 @@ class WatchSync(private val context: Context) {
                         current = it.int("current") ?: 0,
                         lastReadAt = it.date("lastViewAt"),
                         weekStart = it.int("weekStart") ?: 1,
+                        checkedOn = today,
                     )
                 },
             )
@@ -214,10 +245,45 @@ class WatchSync(private val context: Context) {
             val nodes = data.nodes("feed")
             val headlines = data.nodes("majorHeadlines").mapNotNull { it.optJSONObject("post") }
             return Feed(
-                posts = nodes.mapNotNull { WatchPost.fromNode(it) }.filter { it.summary.isNotEmpty() },
+                posts = nodes.mapNotNull { WatchPost.fromNode(it) }.filter { it.summary.isNotEmpty() }
+                    .distinctBy(WatchPost::id),
                 savedIds = (nodes + headlines).filter { it.optBoolean("bookmarked") }
                     .mapNotNull { it.text("id") }.toSet(),
                 brief = data.nodes("briefingPosts").firstOrNull()?.let(WatchBrief::fromNode),
+            )
+        }
+    }
+}
+
+// Sees to it that saves go out, once there is a connection.
+class WatchSavesWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = try {
+        val sync = (applicationContext as DailyApplication).watchSync
+        // Another run has usually sent them by now.
+        if (sync.hasSaves) sync.run()
+        if (sync.hasSaves) retry() else Result.success()
+    } catch (_: ReaderApi.Failure.Temporary) {
+        retry()
+    } catch (error: ReaderApi.Failure) {
+        Log.i("DailyWatchSync", "Not saved: ${error.message}")
+        Result.success()
+    }
+
+    // About a day, with ever longer waits. The watch may be gone for good, and
+    // opening the app tries again anyway.
+    private fun retry() = if (runAttemptCount < ATTEMPTS) Result.retry() else Result.success()
+
+    companion object {
+        private const val ATTEMPTS = 12
+
+        fun enqueue(context: Context) {
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "watch_saves",
+                // Also when it is this work that asks, which starts over by itself.
+                ExistingWorkPolicy.KEEP,
+                OneTimeWorkRequestBuilder<WatchSavesWorker>()
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                    .build(),
             )
         }
     }

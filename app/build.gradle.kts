@@ -91,6 +91,21 @@ kotlin {
     }
 }
 
+// A bundle is what goes to Google Play, so it must not come from a setup that
+// is only good for building.
+val checkRelease by tasks.registering {
+    val isSigned = findProperty("dailyKeystore") != null
+    val firebase = file("google-services.json")
+    doLast {
+        if (!isSigned) throw GradleException("No dailyKeystore: see Release in the README")
+        // The real one has our project in it.
+        if (!firebase.readText().contains("devkit-prod")) {
+            throw GradleException("app/google-services.json is not the one of devkit-prod")
+        }
+    }
+}
+tasks.matching { it.name == "packageReleaseBundle" }.configureEach { dependsOn(checkRelease) }
+
 dependencies {
     implementation(project(":shared"))
     implementation("androidx.activity:activity-ktx:1.11.0")
