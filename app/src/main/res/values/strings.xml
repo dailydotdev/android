@@ -11,6 +11,9 @@
     <string name="saved_to_downloads">Saved to Downloads</string>
     <string name="save_failed">Could not save the file</string>
     <string name="refreshing">Refreshing</string>
+    <string name="speech_no_engine">Your phone\'s text-to-speech isn\'t working. Check it in the phone\'s settings.</string>
+    <string name="speech_no_voice">Your phone has no voice for this language. Add one in its text-to-speech settings.</string>
+    <string name="speech_failed">Could not read the briefing out loud</string>
 
     <string name="happening_now">Happening Now</string>
     <string name="search">Search</string>

@@ -32,9 +32,11 @@ class Bridge(
                 message.data?.let(::receive)
             }
         }
+        val handlers =
+            if (SystemSpeech.isAvailable(webView.context)) HANDLERS + BRIEF_AUDIO else HANDLERS
         val script = webView.context.resources.openRawResource(R.raw.bridge)
             .bufferedReader().use { it.readText() }
-            .replace("__HANDLERS__", HANDLERS.joinToString(",") { "'$it'" })
+            .replace("__HANDLERS__", handlers.joinToString(",") { "'$it'" })
             .replace("__VERSION__", BuildConfig.VERSION_CODE.toString())
         WebViewCompat.addDocumentStartJavaScript(webView, script, Config.bridgeOrigins)
         return true
@@ -67,5 +69,8 @@ class Bridge(
             "push-subscribe",
             "push-unsubscribe",
         )
+
+        // Only on a phone with a voice to read with.
+        private const val BRIEF_AUDIO = "brief-audio"
     }
 }
