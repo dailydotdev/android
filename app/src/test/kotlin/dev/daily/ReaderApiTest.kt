@@ -68,6 +68,16 @@ class ReaderApiTest {
     }
 
     @Test
+    fun `there is a session only with one of its cookies`() {
+        assertFalse(ReaderApi.hasSession())
+        set("_ga=1")
+        set("dast=")
+        assertFalse(ReaderApi.hasSession())
+        set("da3=old")
+        assertTrue(ReaderApi.hasSession())
+    }
+
+    @Test
     fun `an expired session is renewed, whatever the page's analytics do meanwhile`() {
         set("da3=old")
         var visits = 0

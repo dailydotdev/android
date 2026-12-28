@@ -86,6 +86,9 @@ object ReaderApi {
     // Whether that is still so, for whoever hears of it later.
     fun isSignedOut(): Boolean = cookies().let { it == null || session(it) == signedOutSession }
 
+    // Whether there is a session to ask with, which may turn out to be no good.
+    fun hasSession(): Boolean = session(cookies().orEmpty()).any { it.substringAfter('=', "").isNotBlank() }
+
     internal fun session(cookies: String): Set<String> = cookies.split(';').map(String::trim)
         .filter { it.substringBefore('=') in sessionCookies && it.substringAfter('=').isNotEmpty() }.toSet()
 
