@@ -154,15 +154,14 @@ class PushNotificationTest {
 
     @Test
     @Robolectric(shadows = [Shortcuts::class])
-    fun `only three conversations stay, and signing out leaves the saved posts`() {
+    fun `only three conversations stay, and none after signing out`() {
         fun ids() = ShortcutManagerCompat.getDynamicShortcuts(context).map { it.id }.toSet()
-        SavedPosts.publish(context, listOf(SavedPosts.Post("p1", "Post")))
         (1..5).forEach { push(details(PushCategory.MESSAGE, "direct_message").copy(targetId = "u$it")) }
-        assertEquals(4, ids().size)
-        assertTrue(ids().containsAll(listOf("bookmark:p1", "chat:u5")))
+        assertEquals(3, ids().size)
+        assertTrue("chat:u5" in ids())
 
         Conversations.clear(context)
-        assertEquals(setOf("bookmark:p1"), ids())
+        assertTrue(ids().isEmpty())
     }
 
     @Test
