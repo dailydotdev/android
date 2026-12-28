@@ -6,6 +6,7 @@ import android.webkit.WebView
 class DailyApplication : Application() {
     val prefs: Prefs by lazy { Prefs(this) }
     val report: Report by lazy { Report(this) }
+    val memberSync by lazy { MemberSync(this) }
 
     override fun onCreate() {
         super.onCreate()

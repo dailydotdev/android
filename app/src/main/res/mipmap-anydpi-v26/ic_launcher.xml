@@ -30,4 +30,6 @@
         </layer-list>
     </background>
     <foreground android:drawable="@android:color/transparent" />
+    <!-- For a home screen with themed icons, which tints it. -->
+    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
 </adaptive-icon>

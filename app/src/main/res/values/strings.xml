@@ -12,6 +12,31 @@
     <string name="save_failed">Could not save the file</string>
     <string name="refreshing">Refreshing</string>
 
+    <string name="happening_now">Happening Now</string>
+    <string name="search">Search</string>
+    <string name="bookmarks">Bookmarks</string>
+    <string name="new_post">New post</string>
+    <string name="briefing">Briefing</string>
+    <string name="tile_search">Search daily.dev</string>
+
+    <!-- What the member may call a page when asking the assistant for it. -->
+    <string-array name="happening_now_names">
+        <item>Happening Now</item>
+        <item>headlines</item>
+        <item>news</item>
+    </string-array>
+    <string-array name="search_names">
+        <item>search</item>
+    </string-array>
+    <string-array name="bookmarks_names">
+        <item>bookmarks</item>
+        <item>saved posts</item>
+    </string-array>
+    <string-array name="new_post_names">
+        <item>new post</item>
+        <item>create post</item>
+    </string-array>
+
     <!-- Ties the app to the site, see packages/webapp/public/.well-known/assetlinks.json in apps. -->
     <string name="assetStatements">
     [{

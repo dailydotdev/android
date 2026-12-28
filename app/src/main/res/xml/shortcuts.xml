@@ -1,0 +1,99 @@
+<!-- Shown when the app icon is held, first to last, and what the assistant can
+     open. Launchers show four, so a fifth would never be seen. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_search"
+        android:shortcutId="search"
+        android:shortcutShortLabel="@string/search">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://daily.dev/search/posts?spotlight=1&amp;utm_source=android&amp;utm_medium=quick_action"
+            android:targetClass="dev.daily.LinkActivity"
+            android:targetPackage="dev.daily" />
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding
+                android:key="feature"
+                android:value="@array/search_names" />
+        </capability-binding>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_bookmarks"
+        android:shortcutId="bookmarks"
+        android:shortcutShortLabel="@string/bookmarks">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://daily.dev/bookmarks?utm_source=android&amp;utm_medium=quick_action"
+            android:targetClass="dev.daily.LinkActivity"
+            android:targetPackage="dev.daily" />
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding
+                android:key="feature"
+                android:value="@array/bookmarks_names" />
+        </capability-binding>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_new_post"
+        android:shortcutId="new_post"
+        android:shortcutShortLabel="@string/new_post">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://daily.dev/squads/create?utm_source=android&amp;utm_medium=quick_action"
+            android:targetClass="dev.daily.LinkActivity"
+            android:targetPackage="dev.daily" />
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding
+                android:key="feature"
+                android:value="@array/new_post_names" />
+        </capability-binding>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_happening_now"
+        android:shortcutId="happening_now"
+        android:shortcutShortLabel="@string/happening_now">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://daily.dev/highlights?utm_source=android&amp;utm_medium=quick_action"
+            android:targetClass="dev.daily.LinkActivity"
+            android:targetPackage="dev.daily" />
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding
+                android:key="feature"
+                android:value="@array/happening_now_names" />
+        </capability-binding>
+    </shortcut>
+
+    <!-- "Search for Rust on daily.dev" -->
+    <capability android:name="actions.intent.GET_THING">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="dev.daily.LinkActivity"
+            android:targetPackage="dev.daily">
+            <url-template android:value="https://daily.dev/search{?q}" />
+            <parameter
+                android:name="thing.name"
+                android:key="q"
+                android:mimeType="text/*"
+                android:required="true" />
+        </intent>
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="dev.daily.LinkActivity"
+            android:targetPackage="dev.daily">
+            <url-template android:value="https://daily.dev/search/posts?spotlight=1" />
+        </intent>
+    </capability>
+
+    <!-- "Open my bookmarks on daily.dev": the shortcuts above say which. -->
+    <capability android:name="actions.intent.OPEN_APP_FEATURE">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="dev.daily.LinkActivity"
+            android:targetPackage="dev.daily">
+            <url-template android:value="https://daily.dev/" />
+        </intent>
+    </capability>
+</shortcuts>

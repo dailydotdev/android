@@ -61,6 +61,7 @@ import org.json.JSONObject
 class LauncherActivity : ComponentActivity() {
     private val prefs get() = (application as DailyApplication).prefs
     val report get() = (application as DailyApplication).report
+    private val memberSync get() = (application as DailyApplication).memberSync
     private val handoff by lazy { Handoff(prefs) }
     private val nativeAuth by lazy { NativeAuth(this) }
     private val files by lazy { FileSaver(applicationContext) }
@@ -209,6 +210,11 @@ class LauncherActivity : ComponentActivity() {
         reading.onPause()
         android.webkit.CookieManager.getInstance().flush()
         super.onPause()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        memberSync.run()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -483,6 +489,7 @@ class LauncherActivity : ComponentActivity() {
             isDrawn = true
             if (!didShellFail) {
                 showOffline(false)
+                memberSync.run()
             }
         }
 

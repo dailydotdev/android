@@ -10,6 +10,9 @@ plugins {
 // Debug builds can run against another webapp: `-PbaseUrl=https://app.local.fylla.dev:5002/`
 val debugBaseUrl = (findProperty("baseUrl") as String?) ?: "https://daily.dev/"
 
+// And native code against another API: `-PapiUrl=http://10.0.2.2:5000/`
+val debugApiUrl = (findProperty("apiUrl") as String?) ?: "https://api.daily.dev/"
+
 android {
     namespace = "dev.daily"
     compileSdk = 36
@@ -22,6 +25,7 @@ android {
         versionName = "28"
 
         buildConfigField("String", "BASE_URL", "\"https://daily.dev/\"")
+        buildConfigField("String", "API_URL", "\"https://api.daily.dev/\"")
         // The site's own client (GOOGLE_CLIENT_ID in daily-api), not the one in
         // google-services.json: the API turns down tokens made for any other.
         buildConfigField(
@@ -49,6 +53,7 @@ android {
     buildTypes {
         debug {
             buildConfigField("String", "BASE_URL", "\"$debugBaseUrl\"")
+            buildConfigField("String", "API_URL", "\"$debugApiUrl\"")
         }
         release {
             isMinifyEnabled = true
@@ -81,6 +86,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":shared"))
     implementation("androidx.activity:activity-ktx:1.11.0")
     implementation("androidx.browser:browser:1.9.0")
     implementation("androidx.core:core-ktx:1.17.0")
