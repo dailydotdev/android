@@ -1,18 +1,22 @@
 package dev.daily
 
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
-import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import com.onesignal.OneSignal
 import com.onesignal.notifications.INotificationClickEvent
 import com.onesignal.notifications.INotificationClickListener
+import kotlinx.coroutines.delay
 import org.json.JSONObject
 
 object Push : INotificationClickListener {
     private const val TAG = "DailyPush"
+    private const val POST_MS = 500L
     private const val STREAK_REMINDER_OFF = "streak_reminder_off"
     private const val STREAK_REMINDER_OFF_PATH = "notifications/streak-reminder/off"
 
@@ -105,8 +109,22 @@ object Push : INotificationClickListener {
             OneSignal.Notifications.removeNotification(id)
         } catch (error: IllegalStateException) {
             Log.i(TAG, "OneSignal did not start: ${error.message}")
-            NotificationManagerCompat.from(context).cancel(id)
         }
+        // One it does not know, or knows as gone already, it leaves alone.
+        context.getSystemService<NotificationManager>()?.cancel(id)
+    }
+
+    // One that was answered in place. Android then keeps it, whatever the app
+    // says, until the app has posted it anew.
+    suspend fun dismissAnswered(context: Context, id: Int) {
+        val manager = context.getSystemService<NotificationManager>() ?: return
+        manager.activeNotifications.firstOrNull { it.id == id && it.tag == null }?.let {
+            val same = Notification.Builder.recoverBuilder(context, it.notification)
+            manager.notify(id, same.setOnlyAlertOnce(true).build())
+            // A cancel right behind it would overtake it.
+            delay(POST_MS)
+        }
+        dismiss(context, id)
     }
 
     fun shouldSkip(link: String): Boolean {

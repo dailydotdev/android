@@ -117,7 +117,7 @@ class PushActionWorker(context: Context, params: WorkerParameters) : CoroutineWo
             giveUp(tap, if (isSignedOut) PushFailure.Reason.SIGNED_OUT else PushFailure.Reason.FAILED)
             return Result.success()
         }
-        Push.dismiss(applicationContext, tap.notificationId)
+        dismiss(tap)
         try {
             followUp?.invoke()
         } catch (error: ReaderApi.Failure) {
@@ -128,8 +128,14 @@ class PushActionWorker(context: Context, params: WorkerParameters) : CoroutineWo
 
     // The failure takes the push's place: a push with text in it would show a
     // spinner forever.
-    private fun giveUp(tap: PushTap, reason: PushFailure.Reason) {
+    private suspend fun giveUp(tap: PushTap, reason: PushFailure.Reason) {
         PushFailure.show(applicationContext, tap, reason)
+        dismiss(tap)
+    }
+
+    private suspend fun dismiss(tap: PushTap) = if (tap.action.takesText) {
+        Push.dismissAnswered(applicationContext, tap.notificationId)
+    } else {
         Push.dismiss(applicationContext, tap.notificationId)
     }
 
