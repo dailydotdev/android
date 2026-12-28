@@ -95,6 +95,9 @@ class LauncherActivity : ComponentActivity() {
         onShellFailed("timeout")
     }
     private var isAtHomeRoot = false
+
+    // Search was asked for, and opens ready to type in.
+    private var isKeyboardWanted = false
     private var refreshJob: Job? = null
 
     // A sign-in this very page asked for and still waits on.
@@ -359,6 +362,11 @@ class LauncherActivity : ComponentActivity() {
         showOffline(false)
         didShellFail = false
         requested = uri
+        isKeyboardWanted = Links.isReadyToType(uri)
+        if (isKeyboardWanted) {
+            // Without it the page has no focus to give, and says nothing.
+            shell.requestFocus()
+        }
         // A network that is up but answers nothing reports no error for
         // minutes, over an empty page.
         root.removeCallbacks(giveUp)
@@ -659,6 +667,10 @@ class LauncherActivity : ComponentActivity() {
             "push-subscribe" -> lifecycleScope.launch { dispatch("push-subscribe", Push.turnOn(report)) }
             "push-unsubscribe" -> Push.turnOff(prefs)
             "page-look" -> body?.let(::onPageLook)
+            "field-focused" -> if (isKeyboardWanted) {
+                isKeyboardWanted = false
+                WindowCompat.getInsetsController(window, shell).show(WindowInsetsCompat.Type.ime())
+            }
             "share" -> body?.let(::share)
             "save-file" -> body?.let(::saveFile)
         }

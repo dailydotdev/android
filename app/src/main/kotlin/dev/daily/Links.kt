@@ -8,13 +8,17 @@ import android.net.Uri
 // Pages of the webapp that something outside the app's screen opens: a
 // widget, a tile, a shortcut, a notification.
 object Links {
+    private const val READY_TO_TYPE = "spotlight"
+
     val home: Uri get() = Config.baseUri
     val happeningNow: Uri get() = page("highlights")
     val briefing: Uri get() = page("briefing")
 
     // Opens with the search field ready to type in.
     val search: Uri
-        get() = page("search/posts").buildUpon().appendQueryParameter("spotlight", "1").build()
+        get() = page("search/posts").buildUpon().appendQueryParameter(READY_TO_TYPE, "1").build()
+
+    fun isReadyToType(uri: Uri) = uri.getQueryParameter(READY_TO_TYPE) == "1"
 
     fun post(slug: String): Uri = Config.baseUri.buildUpon().path("posts").appendPath(slug).build()
 
