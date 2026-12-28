@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How the phone app finds this one: WatchLayer.WATCH_CAPABILITY. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string-array name="android_wear_capabilities" translatable="false" tools:ignore="UnusedResources">
+        <item>daily_watch</item>
+    </string-array>
+</resources>

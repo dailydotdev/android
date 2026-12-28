@@ -28,6 +28,7 @@ Debug builds trust certificates installed on the device, so a local webapp can u
 
 ```
 ./gradlew :app:testDebugUnitTest :app:lintDebug
+./gradlew :shared:testDebugUnitTest :wear:testDebugUnitTest :wear:lintDebug
 ```
 
 ## How the page and the app talk
@@ -50,6 +51,32 @@ Android checks that `daily.dev` links are ours by the signing key, so on a debug
 ```
 adb shell pm set-app-links --package dev.daily 1 daily.dev
 ```
+
+## Watch app
+
+`wear` is the Wear OS app, for Wear OS 3 and later, with a tile and two complications. It is the counterpart of the Apple Watch app in the `ios` repo, so change the two together.
+
+- **Public content** (Happening Now, the week's popular posts) comes straight from the API. The last answer is kept for when the watch is offline.
+- **The member's own** (feed, streak, briefing, bookmarks) comes from the phone. `WatchSync.kt` in `app` sends a snapshot over the Wearable Data Layer whenever it changed, and only if there is a watch with our app. The session never goes to the watch.
+- **Saving a post** on the watch leaves a data item for the phone, which makes the request, now or once it is back online. Signing out drops what is left.
+- **Pushes** are mirrored by the system with their buttons. `openOnWatch` in `WatchPush.kt` opens what a push is about in the watch app.
+- **Listening** plays speech from our own process (`SpeechOutput.kt`), not the speech engine's. Otherwise the buttons of headphones do not reach the app.
+
+`WatchData.kt` in `shared` has what goes between the two. A member can have a new app on one side and an old one on the other, so only add to it.
+
+To run it, start a Wear OS emulator (API 36), then:
+
+```
+./gradlew :wear:installDebug
+```
+
+A debug build can do without a phone:
+
+```
+adb shell am broadcast -n dev.daily/dev.daily.watch.SampleReceiver --es state signed_in
+```
+
+With a phone, both apps have to be signed with the same key, or they do not see each other.
 
 ## Outside the repo
 
@@ -82,10 +109,10 @@ dailyKeyAlias=
 dailyKeyPassword=
 ```
 
-Raise `versionCode` and `versionName` in `app/build.gradle.kts`, then (this also sends Crashlytics the file that makes crash reports readable):
+Raise `dailyVersion` in `gradle.properties`, then (this also sends Crashlytics the file that makes crash reports readable):
 
 ```
-./gradlew :app:bundleRelease
+./gradlew :app:bundleRelease :wear:bundleRelease
 ```
 
-The bundle is in `app/build/outputs/bundle/release`.
+The bundles are in `app/build/outputs/bundle/release` and `wear/build/outputs/bundle/release`. Both go to the same app in Play Console, the watch's to its Wear OS track. The version code of the watch app is the phone's plus `dailyWearVersionOffset`, as Google Play wants every bundle to have its own.

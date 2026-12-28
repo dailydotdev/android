@@ -37,6 +37,7 @@ class MemberSync(private val context: Context) {
 
     private suspend fun sync() {
         step { SavedPosts.publish(context, orEmpty(emptyList()) { SavedPosts.load() }) }
+        step { (context as DailyApplication).watchSync.run() }
     }
 
     // Signed out is an answer: there is nothing to show.

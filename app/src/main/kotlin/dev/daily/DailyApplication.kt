@@ -7,6 +7,7 @@ class DailyApplication : Application() {
     val prefs: Prefs by lazy { Prefs(this) }
     val report: Report by lazy { Report(this) }
     val memberSync by lazy { MemberSync(this) }
+    val watchSync by lazy { WatchSync(this) }
 
     override fun onCreate() {
         super.onCreate()

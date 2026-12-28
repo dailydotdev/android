@@ -17,3 +17,4 @@ dependencyResolutionManagement {
 rootProject.name = "daily-android"
 include(":app")
 include(":shared")
+include(":wear")
