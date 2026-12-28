@@ -32,13 +32,15 @@ object Push : INotificationClickListener {
     fun isOn(prefs: Prefs): Boolean = OneSignal.Notifications.permission &&
         (OneSignal.User.pushSubscription.optedIn || prefs.shouldOptInToPush)
 
-    suspend fun turnOn(): Boolean {
+    suspend fun turnOn(report: Report): Boolean {
         if (!OneSignal.Notifications.permission &&
             !OneSignal.Notifications.requestPermission(fallbackToSettings = true)
         ) {
+            report.event("push_on", "allowed" to false)
             return false
         }
         OneSignal.User.pushSubscription.optIn()
+        report.event("push_on", "allowed" to true)
         return true
     }
 
@@ -47,10 +49,11 @@ object Push : INotificationClickListener {
         OneSignal.User.pushSubscription.optOut()
     }
 
-    fun identify(userId: String, prefs: Prefs) {
+    fun identify(userId: String, prefs: Prefs, report: Report) {
         OneSignal.login(userId)
         if (prefs.shouldOptInToPush) {
             prefs.shouldOptInToPush = false
+            report.event("push_moved", "allowed" to OneSignal.Notifications.permission)
             if (OneSignal.Notifications.permission) {
                 OneSignal.User.pushSubscription.optIn()
             }

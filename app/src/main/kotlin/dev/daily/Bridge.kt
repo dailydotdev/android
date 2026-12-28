@@ -14,11 +14,13 @@ class Bridge(
     private val webView: WebView,
     private val onMessage: (name: String, payload: Any?) -> Unit,
 ) {
-    fun install() {
+    // False when the phone's WebView is too old for it: the page then behaves
+    // as in any browser.
+    fun install(): Boolean {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) ||
             !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
         ) {
-            return
+            return false
         }
 
         WebViewCompat.addWebMessageListener(
@@ -35,6 +37,7 @@ class Bridge(
             .replace("__HANDLERS__", HANDLERS.joinToString(",") { "'$it'" })
             .replace("__VERSION__", BuildConfig.VERSION_CODE.toString())
         WebViewCompat.addDocumentStartJavaScript(webView, script, Config.bridgeOrigins)
+        return true
     }
 
     private fun receive(data: String) {
