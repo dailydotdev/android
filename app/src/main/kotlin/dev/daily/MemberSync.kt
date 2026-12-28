@@ -37,6 +37,7 @@ class MemberSync(private val context: Context, private val onSignedOut: () -> Un
 
     private suspend fun sync() {
         step { WidgetSync.publish(context, orEmpty(WidgetSync.signedOut) { WidgetSync.load() }) }
+        step { (context as DailyApplication).watchSync.run() }
     }
 
     // Signed out is an answer: there is nothing to show.

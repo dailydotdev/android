@@ -24,8 +24,9 @@ android {
         applicationId = "dev.daily"
         minSdk = 26
         targetSdk = 36
-        versionCode = 28
-        versionName = "28"
+        // In gradle.properties, as the watch app has the same one.
+        versionCode = (property("dailyVersion") as String).toInt()
+        versionName = property("dailyVersion") as String
 
         buildConfigField("String", "BASE_URL", "\"https://daily.dev/\"")
         buildConfigField("String", "API_URL", "\"https://api.daily.dev/\"")
@@ -94,6 +95,7 @@ dependencies {
     implementation(project(":shared"))
     implementation("androidx.activity:activity-ktx:1.11.0")
     implementation("androidx.browser:browser:1.9.0")
+    implementation("androidx.concurrent:concurrent-futures-ktx:1.3.0")
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.credentials:credentials:1.5.0")
@@ -102,10 +104,12 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.11.2")
     implementation("androidx.media3:media3-session:1.11.2")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
+    implementation("androidx.wear:wear-remote-interactions:1.2.0")
     implementation("androidx.webkit:webkit:1.14.0")
     // The newest OneSignal allows, which shows every push through it.
     //noinspection GradleDependency
     implementation("androidx.work:work-runtime-ktx:2.8.1")
+    implementation("com.google.android.gms:play-services-wearable:20.0.1")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 
     implementation(platform("com.google.firebase:firebase-bom:34.3.0"))
@@ -117,6 +121,7 @@ dependencies {
     // For the chat server's WebSocket. From 5.5 on it needs compileSdk 37.
     //noinspection NewerVersionAvailable
     implementation("com.squareup.okhttp3:okhttp:5.4.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16")

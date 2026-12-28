@@ -89,6 +89,8 @@
     <string name="push_remind_tomorrow">Remind me tomorrow</string>
     <string name="push_follow_back">Follow back</string>
     <string name="push_listen">Listen</string>
+    <!-- On the watch only. -->
+    <string name="push_open_on_watch">Open on watch</string>
     <string name="push_write_reply">Write a reply</string>
     <string name="push_add_comment">Add a comment</string>
     <string name="push_you">You</string>

@@ -18,6 +18,7 @@ class DailyApplication : Application() {
             Toast.makeText(this, problem.message, Toast.LENGTH_LONG).show()
         }
     }
+    val watchSync by lazy { WatchSync(this) }
 
     override fun onCreate() {
         super.onCreate()

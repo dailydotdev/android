@@ -61,12 +61,15 @@ object PushNotification {
         if (targetId != null && details.type == DIRECT_MESSAGE) {
             Conversations.style(context, builder, plain, targetId)
         }
-        val actions = details.category?.actions.orEmpty().mapNotNull { action(context, it, details, id) }
+        val buttons = details.category?.actions.orEmpty()
+            .mapNotNull { action -> action(context, action, details, id)?.let { action to it } }.toMap()
+        val actions = buttons.values
         if (actions.isNotEmpty()) {
             // Buttons the API sent for apps without ours.
             builder.clearActions()
             actions.forEach(builder::addAction)
         }
+        WatchPush.extender(context, details, buttons)?.let(builder::extend)
         return builder
     }
 

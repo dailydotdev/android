@@ -145,6 +145,17 @@ class PushNotificationTest {
         assertNull(accepted.shortcutId)
     }
 
+    @Test
+    fun `a watch with our app opens the push there`() {
+        fun watchButtons() = NotificationCompat.WearableExtender(push(details(PushCategory.BRIEFING, "briefing_ready"))).actions
+        assertTrue(watchButtons().isEmpty())
+
+        context.getSharedPreferences("watch", Context.MODE_PRIVATE).edit().putString("sent", "{}").commit()
+        val links = watchButtons().map { shadowOf(it.actionIntent).savedIntent.dataString }
+        assertEquals(listOf("dailywatch://brief/t1?listen=1", "dailywatch://brief/t1"), links)
+        assertEquals(1, push(details(PushCategory.BRIEFING, "briefing_ready")).actions.size)
+    }
+
     // Robolectric's own does nothing here.
     @Implements(ShortcutManager::class)
     class Shortcuts : ShadowShortcutManager() {
