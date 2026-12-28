@@ -97,6 +97,7 @@ class LauncherActivity : ComponentActivity() {
         onShellFailed("timeout")
     }
     private var isAtHomeRoot = false
+    private var isRestoring = false
 
     // Search was asked for, and opens ready to type in.
     private var isKeyboardWanted = false
@@ -160,8 +161,25 @@ class LauncherActivity : ComponentActivity() {
             if (restored != null) {
                 load(restored)
             } else {
+                restoreSession()
                 start(intent)
             }
+        }
+    }
+
+    // On a new phone, for a member who was signed in on the old one.
+    private suspend fun restoreSession() {
+        // Already on the way in.
+        if (intent.data?.let(Config::fromDeepLink)?.let(handoff::isReturn) == true) {
+            return
+        }
+        isRestoring = true
+        try {
+            if ((application as DailyApplication).restoreKey.restore()) {
+                prefs.migrationAttemptsLeft = 0
+            }
+        } finally {
+            isRestoring = false
         }
     }
 
@@ -179,8 +197,17 @@ class LauncherActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        val link = intent.data?.let(Config::fromDeepLink)
+        if (isRestoring) {
+            // It opens once the member is signed in, or not. Tapping the icon
+            // meanwhile leaves the link the app was opened with.
+            if (link != null) setIntent(intent)
+            return
+        }
         setIntent(intent)
-        val link = intent.data?.let(Config::fromDeepLink) ?: return
+        if (link == null) {
+            return
+        }
         if (handoff.isReturn(link)) {
             finishHandoff(link)
             return

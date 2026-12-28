@@ -19,6 +19,7 @@ class DailyApplication : Application() {
         }
     }
     val watchSync by lazy { WatchSync(this) }
+    val restoreKey by lazy { RestoreKey.of(this, report) }
 
     override fun onCreate() {
         super.onCreate()
