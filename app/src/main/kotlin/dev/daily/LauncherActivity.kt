@@ -259,6 +259,7 @@ class LauncherActivity : ComponentActivity() {
             scaleType = ImageView.ScaleType.CENTER
             setBackgroundColor(shellColor)
             isClickable = true
+            contentDescription = getString(R.string.loading)
         }
         content = FrameLayout(this).apply {
             addView(refresh, match())
