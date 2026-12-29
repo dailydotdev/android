@@ -7,6 +7,10 @@ import android.os.Bundle
 class LinkActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        intent.getStringExtra(PushNotification.PUSH_ID)?.let { pushId ->
+            val id = intent.getIntExtra(NOTIFICATION_ID, 0)
+            if (Push.isShowing(this, id, pushId)) Push.dismiss(this, id)
+        }
         val link = intent.data
         if (link != null && !Push.shouldSkip(link.toString())) {
             startActivity(
@@ -25,7 +29,11 @@ class LinkActivity : Activity() {
         finish()
     }
 
-    private companion object {
-        const val APP_LINK = "al_applink_data"
+    companion object {
+        // The push whose button opened this. Android only closes a push by
+        // itself when the push is tapped, not its button.
+        const val NOTIFICATION_ID = "notificationId"
+
+        private const val APP_LINK = "al_applink_data"
     }
 }

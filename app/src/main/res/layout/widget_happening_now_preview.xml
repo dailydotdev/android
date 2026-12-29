@@ -1,0 +1,43 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:paddingVertical="@dimen/widget_padding"
+    tools:ignore="UseCompatTextViewDrawableXml">
+
+    <TextView
+        style="@style/WidgetTitle"
+        android:drawableStart="@drawable/ic_widget_happening_now"
+        android:drawableTint="@color/cabbage"
+        android:paddingHorizontal="@dimen/widget_padding_side"
+        android:text="@string/happening_now" />
+
+    <TextView
+        style="@style/WidgetBody"
+        android:paddingHorizontal="@dimen/widget_padding_side"
+        android:paddingTop="@dimen/widget_gap"
+        android:text="@string/widget_sample_headline_1" />
+
+    <TextView
+        style="@style/WidgetNote"
+        android:paddingHorizontal="@dimen/widget_padding_side"
+        android:paddingTop="2dp"
+        android:paddingBottom="@dimen/widget_gap"
+        android:text="@string/widget_sample_time_1" />
+
+    <TextView
+        style="@style/WidgetBody"
+        android:paddingHorizontal="@dimen/widget_padding_side"
+        android:paddingTop="@dimen/widget_gap"
+        android:text="@string/widget_sample_headline_2" />
+
+    <TextView
+        style="@style/WidgetNote"
+        android:paddingHorizontal="@dimen/widget_padding_side"
+        android:paddingTop="2dp"
+        android:paddingBottom="@dimen/widget_gap"
+        android:text="@string/widget_sample_time_2" />
+</LinearLayout>

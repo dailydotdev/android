@@ -87,6 +87,14 @@
     },
   });
 
+  // A field focused by script gets no keyboard from a web view. The app shows
+  // it where that is what the member asked for (see LauncherActivity).
+  document.addEventListener('focusin', ({ target }) => {
+    if (target.matches?.('input, textarea, [contenteditable="true"]')) {
+      send('field-focused');
+    }
+  });
+
   // The page's color, for the system bars around it; the height of its fixed
   // top block, for the refresh spinner below it.
   const probe = () => {

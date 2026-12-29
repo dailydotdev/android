@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.Daily" parent="android:Theme.DeviceDefault">
+        <item name="android:windowBackground">@color/background</item>
+    </style>
+
+    <style name="Theme.Daily.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_badge</item>
+        <item name="postSplashScreenTheme">@style/Theme.Daily</item>
+    </style>
+</resources>
