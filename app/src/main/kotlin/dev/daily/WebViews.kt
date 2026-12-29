@@ -20,6 +20,19 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 
 object WebViews {
+    // The first Chrome the site starts on: its scripts use `static {}` blocks,
+    // and an older one shows an empty page.
+    private const val OLDEST_CHROME = 94
+
+    private val chrome = Regex("""\bChrome/(\d+)""")
+
+    // By what the page is told and not by the version of the package, which some
+    // phone makers count in their own way. One that does not say is let through.
+    fun isTooOld(userAgent: String): Boolean {
+        val version = chrome.find(userAgent)?.groupValues?.get(1)?.toIntOrNull() ?: return false
+        return version < OLDEST_CHROME
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     fun configure(webView: WebView) {
         webView.settings.apply {

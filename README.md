@@ -68,6 +68,7 @@ adb shell pm set-app-links --package dev.daily 1 daily.dev
 - `sign_in_failed` (`code`, `reason`): Google sign-in on the phone, also when the browser then took over.
 - `push_moved` and `push_on` (`allowed`): who kept push after the update, and who turned it on.
 - `bridge_missing` (`webview`): the phone's WebView is too old for the native features.
+- `webview_too_old` (`webview`): it is too old for the site too, and the app asks to update it.
 
 The page's own events carry `app_version = 'android'` for this app and the one before it. Tell them apart by `DailyAndroid/<version>` in `user_agent`.
 
