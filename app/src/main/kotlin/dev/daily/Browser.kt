@@ -65,6 +65,11 @@ object Browser {
         )
     }
 
+    // The app's page in the phone's own store, or on the web without one.
+    fun openStore(activity: Activity, packageName: String): Boolean =
+        openOutside(activity, "market://details?id=$packageName".toUri()) ||
+            openOutside(activity, "https://play.google.com/store/apps/details?id=$packageName".toUri())
+
     // Mail, the store, another app: only what the page could open in a
     // browser, never a component it names or one that is not exported to it.
     fun openApp(activity: Activity, url: String): Boolean {

@@ -78,6 +78,10 @@ class LauncherActivity : ComponentActivity() {
     private lateinit var reading: ReadingController
     private var popup: Popup? = null
 
+    // The page would stay empty, so it is never loaded. An update of the WebView
+    // ends the app, and the next start finds the new one.
+    private var isWebViewTooOld = false
+
     var shellColor: Int = Color.BLACK
         private set
 
@@ -153,9 +157,12 @@ class LauncherActivity : ComponentActivity() {
         // is still to come.
         isTabOpen = savedInstanceState?.getBoolean(STATE_TAB_OPEN) == true && handoff.isPending
         val isWaiting = isTabOpen
+        if (isWebViewTooOld) {
+            showUpdate()
+        }
         lifecycleScope.launch {
             attribution.load(intent)
-            if (isWaiting) {
+            if (isWaiting || isWebViewTooOld) {
                 return@launch
             }
             if (restored != null) {
@@ -205,7 +212,7 @@ class LauncherActivity : ComponentActivity() {
             return
         }
         setIntent(intent)
-        if (link == null) {
+        if (link == null || isWebViewTooOld) {
             return
         }
         if (handoff.isReturn(link)) {
@@ -274,6 +281,7 @@ class LauncherActivity : ComponentActivity() {
     private fun buildViews() {
         shell = ShellWebView(this)
         WebViews.configure(shell)
+        isWebViewTooOld = WebViews.isTooOld(shell.settings.userAgentString)
         shell.settings.userAgentString += " DailyAndroid/${BuildConfig.VERSION_NAME}"
         shell.setBackgroundColor(shellColor)
         shell.webViewClient = ShellClient()
@@ -295,7 +303,12 @@ class LauncherActivity : ComponentActivity() {
             setProgressBackgroundColorSchemeResource(R.color.surface)
             setOnRefreshListener(::refreshPage)
         }
-        offline = buildOffline()
+        offline = buildNotice(
+            getString(R.string.offline_title),
+            getString(R.string.offline_message),
+            R.string.retry,
+            ::retry,
+        ).apply { isVisible = false }
         cover = ImageView(this).apply {
             setImageResource(R.drawable.ic_splash)
             scaleType = ImageView.ScaleType.CENTER
@@ -334,25 +347,45 @@ class LauncherActivity : ComponentActivity() {
         ViewGroup.LayoutParams.MATCH_PARENT,
     )
 
-    private fun buildOffline(): View = LinearLayout(this).apply {
+    // Takes the place of the page for good. The system names the app to update:
+    // the WebView's own, or Chrome on Android 9 and older.
+    private fun showUpdate() {
+        val webView = WebView.getCurrentWebViewPackage()
+        report.event("webview_too_old", "webview" to webView?.versionName)
+        val name = webView?.applicationInfo?.loadLabel(packageManager) ?: getString(R.string.webview)
+        val notice = buildNotice(
+            getString(R.string.update_title, name),
+            getString(R.string.update_message),
+            R.string.update,
+        ) { Browser.openStore(this, webView?.packageName ?: "com.google.android.webview") }
+        content.addView(notice, match())
+        refresh.isInvisible = true
+        isDrawn = true
+    }
+
+    private fun buildNotice(
+        title: String,
+        message: String,
+        action: Int,
+        onAction: () -> Unit,
+    ): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
-        isVisible = false
         isClickable = true
         setBackgroundColor(ContextCompat.getColor(context, R.color.background))
         val gap = (16 * resources.displayMetrics.density).toInt()
-        fun text(id: Int, size: Float) = TextView(context).apply {
-            setText(id)
+        fun text(value: String, size: Float) = TextView(context).apply {
+            text = value
             textSize = size
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
         }
-        addView(text(R.string.offline_title, 20f))
-        addView(text(R.string.offline_message, 15f).apply { setPadding(gap, gap / 2, gap, gap) })
+        addView(text(title, 20f).apply { setPadding(gap, 0, gap, 0) })
+        addView(text(message, 15f).apply { setPadding(gap, gap / 2, gap, gap) })
         addView(
             Button(context).apply {
-                setText(R.string.retry)
-                setOnClickListener { retry() }
+                setText(action)
+                setOnClickListener { onAction() }
             },
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,

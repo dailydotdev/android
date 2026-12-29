@@ -151,6 +151,7 @@ With a phone, both apps have to be signed with the same key, or they do not see 
 - `restore_key` (`outcome`, `reason`): `created` on a phone with a member, and `signed_in` on their next one. `refused` had signed out on the old phone; `failed` tries again on the next start or Retry.
 - `push_moved` and `push_on` (`allowed`): who kept push after the update, and who turned it on.
 - `bridge_missing` (`webview`): the phone's WebView is too old for the native features.
+- `webview_too_old` (`webview`): it is too old for the site too, and the app asks to update it.
 
 The page's own events carry `app_version = 'android'` for this app and the one before it. Tell them apart by `DailyAndroid/<version>` in `user_agent`.
 

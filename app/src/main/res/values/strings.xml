@@ -10,6 +10,11 @@
     <string name="loading">Loading</string>
     <string name="close">Close</string>
     <string name="saved_to_downloads">Saved to Downloads</string>
+    <!-- The name of an app: Android System WebView, or Chrome. -->
+    <string name="update_title">Update %s to use daily.dev</string>
+    <string name="update_message">The version on this phone is too old to open the app.</string>
+    <string name="update">Update</string>
+    <string name="webview" translatable="false">Android System WebView</string>
     <string name="save_failed">Could not save the file</string>
     <string name="refreshing">Refreshing</string>
     <string name="speech_no_engine">Your phone\'s text-to-speech isn\'t working. Check it in the phone\'s settings.</string>
