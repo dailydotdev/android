@@ -27,6 +27,13 @@ class SharedLinkTest {
             "  https://a.dev/x\n",
             "Look at this: https://a.dev/x, and https://b.dev",
             "“A quote”\u00A0“https://a.dev/x”",
+            "“A quote”https://a.dev/x",
+            "Read https://a.dev/x.",
+            "(https://a.dev/x)",
+            "[A title](https://a.dev/x).",
+            "[https://a.dev/x](https://a.dev/x)",
+            "標題:https://a.dev/x。",
+            "Really? https://a.dev/x?!",
             "<https://a.dev/x>",
             "mailto:me@a.dev ftp://a.dev https://localhost https://a.dev/x",
         ).forEach { assertEquals(it, "https://a.dev/x", SharedLink.firstLink(it)) }
@@ -37,9 +44,19 @@ class SharedLinkTest {
         listOf(
             "HTTPS://A.dev/X",
             "http://a.dev/x?a=1&b=2+3#c",
-            "https://a.dev/(x).",
+            "https://a.dev/x_(y)",
+            "https://a.dev/x/",
+            "https://web.archive.org/web/https://a.dev/x",
             "https://münchen.de/straße?q=日本",
         ).forEach { assertEquals(it, SharedLink.firstLink("see $it")) }
+    }
+
+    @Test
+    fun `a link by itself is not touched`() {
+        listOf("https://en.wikipedia.org/wiki/Airplane!", "https://a.dev/x.", "https://a.dev/it’s-here").forEach {
+            assertEquals(it, SharedLink.firstLink(it))
+        }
+        assertNull(SharedLink.firstLink("see https://a.dev/" + ".".repeat(100_000)))
     }
 
     @Test

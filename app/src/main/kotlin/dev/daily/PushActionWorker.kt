@@ -15,6 +15,7 @@ import androidx.core.app.RemoteInput
 import androidx.core.content.getSystemService
 import androidx.work.CoroutineWorker
 import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.Operation
@@ -35,6 +36,10 @@ data class PushTap(
     val notificationId: Int,
     val text: String? = null,
     val tappedAt: Long = 0,
+    // OneSignal's id of the push. Null for one from before the app kept it.
+    val pushId: String? = null,
+    // On a phone that has to be unlocked first.
+    val isLocked: Boolean = false,
 ) {
     fun putInto(intent: Intent): Intent = intent.setAction(action.id)
         .putExtra(PUSH, json())
@@ -47,6 +52,7 @@ data class PushTap(
         .putInt(NOTIFICATION_ID, notificationId)
         .putString(TEXT, text)
         .putLong(TAPPED_AT, tappedAt)
+        .putBoolean(IS_LOCKED, isLocked)
         .build()
 
     private fun json() = JSONObject()
@@ -55,6 +61,7 @@ data class PushTap(
         .put("targetId", details.targetId)
         .put("recipientId", details.recipientId)
         .put("link", details.link)
+        .put(PUSH_ID, pushId)
         .toString()
 
     companion object {
@@ -63,6 +70,8 @@ data class PushTap(
         private const val NOTIFICATION_ID = "notificationId"
         private const val TEXT = "text"
         private const val TAPPED_AT = "tappedAt"
+        private const val IS_LOCKED = "isLocked"
+        private const val PUSH_ID = "pushId"
 
         fun from(intent: Intent, now: Long): PushTap? {
             return PushTap(
@@ -71,6 +80,7 @@ data class PushTap(
                 notificationId = intent.getIntExtra(NOTIFICATION_ID, 0),
                 text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(PushNotification.TEXT)?.toString(),
                 tappedAt = now,
+                pushId = pushId(intent.getStringExtra(PUSH)),
             )
         }
 
@@ -81,11 +91,15 @@ data class PushTap(
                 notificationId = data.getInt(NOTIFICATION_ID, 0),
                 text = data.getString(TEXT),
                 tappedAt = data.getLong(TAPPED_AT, 0),
+                pushId = pushId(data.getString(PUSH)),
+                isLocked = data.getBoolean(IS_LOCKED, false),
             )
         }
 
         private fun details(json: String?): PushDetails? =
             json?.let(::JSONObject)?.let { PushDetails(it, it.text("link")) }
+
+        private fun pushId(json: String?): String? = json?.let(::JSONObject)?.text(PUSH_ID)
     }
 }
 
@@ -93,13 +107,11 @@ data class PushTap(
 class PushActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val tap = PushTap.from(intent, System.currentTimeMillis()) ?: return
-        // The system asks to unlock first, but before Android 12 only for text.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S &&
+        // The system asks to unlock first, but before Android 12 only for text,
+        // and not when the button was tapped on a watch.
+        val isLocked = Build.VERSION.SDK_INT < Build.VERSION_CODES.S &&
             context.getSystemService<KeyguardManager>()?.isDeviceLocked == true
-        ) {
-            return
-        }
-        val enqueued = PushActionWorker.enqueue(context, tap) ?: return
+        val enqueued = PushActionWorker.enqueue(context, tap.copy(isLocked = isLocked)) ?: return
         // Until it is written down the text exists only here.
         val receiver = goAsync()
         enqueued.result.addListener({ receiver?.finish() }, Runnable::run)
@@ -109,37 +121,63 @@ class PushActionReceiver : BroadcastReceiver() {
 class PushActionWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val tap = PushTap.from(inputData) ?: return Result.success()
+        if (tap.isLocked) {
+            // Any other button can still be used once it is unlocked.
+            if (tap.action.takesText) {
+                giveUp(tap, PushFailure.Reason.LOCKED)
+            } else {
+                PushFailure.show(applicationContext, tap, PushFailure.Reason.LOCKED)
+            }
+            return Result.success()
+        }
+        val prefs = Prefs(applicationContext)
+        val runner = PushActionRunner(prefs.memberId)
+        val isRerun = runAttemptCount > 0
+        if (prefs.sentWork == "$id reported") return Result.success()
+        val isSent = tap.action.takesText && prefs.sentWork == id.toString()
         // WorkManager starts work over when the process died under it, and no
         // one can tell how far it got. Text must not go out twice; the other
         // buttons end up the same however often they are done.
-        if (tap.action.takesText && runAttemptCount > 0) {
+        if (tap.action.takesText && isRerun && !isSent) {
             giveUp(tap, PushFailure.Reason.UNCERTAIN)
             return Result.success()
         }
         val followUp = try {
-            PushActionRunner(Prefs(applicationContext).memberId).run(tap)
+            if (isSent) runner.afterwards(tap) else runner.run(tap)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             Log.i(TAG, "${tap.action.id}: ${error.message}")
-            giveUp(
-                tap,
-                when (error) {
-                    is ReaderApi.Failure.SignedOut -> PushFailure.Reason.SIGNED_OUT
-                    is PushActionRunner.Unanswered -> PushFailure.Reason.UNCERTAIN
-                    else -> PushFailure.Reason.FAILED
-                },
-            )
-            return Result.success()
+            if (!isRerun || !isDoneBefore(tap.action, error)) {
+                giveUp(
+                    tap,
+                    when (error) {
+                        is ReaderApi.Failure.SignedOut -> PushFailure.Reason.SIGNED_OUT
+                        is PushActionRunner.Unanswered -> PushFailure.Reason.UNCERTAIN
+                        else -> PushFailure.Reason.FAILED
+                    },
+                )
+                return Result.success()
+            }
+            null
         }
+        // Should the process die from here on, the text is known to be out.
+        if (tap.action.takesText) prefs.sentWork = id.toString()
         val isLast = dismiss(tap)
         try {
             followUp?.invoke(isLast)
+            // Reporting it again would count the message twice.
+            if (followUp != null) prefs.sentWork = "$id reported"
         } catch (error: ReaderApi.Failure) {
             Log.i(TAG, "After ${tap.action.id}: ${error.message}")
         }
         return Result.success()
     }
+
+    // The API no longer finds a request that was answered.
+    private fun isDoneBefore(action: PushAction, error: Exception) =
+        (action == PushAction.ACCEPT || action == PushAction.DECLINE) &&
+            error is ReaderApi.Failure.Rejected && "NOT_FOUND" in error.codes
 
     // The failure takes the push's place: a push with text in it would show a
     // spinner forever.
@@ -151,7 +189,7 @@ class PushActionWorker(context: Context, params: WorkerParameters) : CoroutineWo
     // False when a newer push has taken the place of the one that was tapped,
     // as the next message of a conversation does: that one stays.
     private suspend fun dismiss(tap: PushTap): Boolean {
-        if (Push.isReplaced(applicationContext, tap.notificationId, tap.tappedAt)) {
+        if (Push.isReplaced(applicationContext, tap)) {
             return false
         }
         if (tap.action.takesText) {
@@ -190,19 +228,24 @@ class PushActionWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 Push.dismiss(context, tap.notificationId)
                 return null
             }
-            return WorkManager.getInstance(context).enqueue(
-                OneTimeWorkRequestBuilder<PushActionWorker>()
-                    .setInputData(data)
-                    .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-                    .build(),
-            )
+            val request = OneTimeWorkRequestBuilder<PushActionWorker>()
+                .setInputData(data)
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .build()
+            val manager = WorkManager.getInstance(context)
+            if (tap.action.takesText) {
+                return manager.enqueue(request)
+            }
+            // The button stays until the work is done, and can be tapped again.
+            val name = "${tap.notificationId}:${tap.action.id}:${tap.details.targetId}"
+            return manager.enqueueUniqueWork(name, ExistingWorkPolicy.KEEP, request)
         }
     }
 }
 
 // Says that a button did not do its work, and brings the member's text back.
 object PushFailure {
-    enum class Reason { FAILED, SIGNED_OUT, UNCERTAIN }
+    enum class Reason { FAILED, SIGNED_OUT, UNCERTAIN, LOCKED }
 
     // OneSignal gathers notifications without a group into one of its own.
     private const val GROUP = "push_failures"
@@ -213,7 +256,11 @@ object PushFailure {
         val id = "${tap.notificationId}:${tap.action.id}:${tap.tappedAt}".hashCode()
         val isCertain = reason != Reason.UNCERTAIN
         val next = context.getString(
-            if (reason == Reason.SIGNED_OUT) R.string.push_log_in else R.string.push_check,
+            when (reason) {
+                Reason.SIGNED_OUT -> R.string.push_log_in
+                Reason.LOCKED -> R.string.push_unlock
+                else -> R.string.push_check
+            },
         )
         val title = when (tap.action) {
             PushAction.REPLY ->
@@ -238,6 +285,8 @@ object PushFailure {
                     PendingIntentCompat.getActivity(context, id, page, PendingIntent.FLAG_UPDATE_CURRENT, false),
                 )
                 .setAutoCancel(true)
+                // It quotes the member.
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setGroup(GROUP)
                 .build(),
         )

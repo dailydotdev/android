@@ -29,7 +29,6 @@ import androidx.wear.tiles.timeline
 import androidx.wear.tiles.timelineEntry
 import dev.daily.shared.WatchHeadline
 import dev.daily.shared.WatchLink
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.minutes
 
 // The top headlines, a tap away from their posts. In daily.dev's colors, not
@@ -40,7 +39,7 @@ class HeadlinesTile : Material3TileService(
 ) {
     override suspend fun MaterialScope.tileResponse(requestParams: TileRequest): Tile {
         val model = daily.model
-        withTimeoutOrNull(WatchModel.GLANCE_TIMEOUT_MS) { model.refresh(WatchModel.GLANCE_LIFETIME_MS) }
+        model.refreshForGlance()
         return tile(timeline(timelineEntry(layout(model.headlines.take(HEADLINES)))), FRESHNESS)
     }
 

@@ -66,6 +66,16 @@ kotlin {
     }
 }
 
+// A bundle is what goes to Google Play, so it must not come from a setup that
+// is only good for building.
+val checkRelease by tasks.registering {
+    val isSigned = findProperty("dailyKeystore") != null
+    doLast {
+        if (!isSigned) throw GradleException("No dailyKeystore: see Release in the README")
+    }
+}
+tasks.matching { it.name == "packageReleaseBundle" }.configureEach { dependsOn(checkRelease) }
+
 dependencies {
     implementation(project(":shared"))
     implementation("androidx.activity:activity-compose:1.11.0")

@@ -25,6 +25,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowSettings
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -59,10 +60,11 @@ class WidgetTest {
                 "briefingPosts":{"edges":[
                     {"node":{"id":"b1","slug":null,"content":"## Must know\n\n- **Rust 2** is out. [Read more](https://x.y)\n- Second","createdAt":"2026-12-30T18:00:00.000Z"}}]}}""",
         )
-        assertEquals(member, WidgetSync.fromData(answer))
+        val today = LocalDate.of(2026, 12, 30)
+        assertEquals(member.copy(streak = streak.copy(checkedOn = today)), WidgetSync.fromData(answer, today))
 
-        val nothingYet = JSONObject("""{"userStreak":null,"briefingPosts":{"edges":[]}}""")
-        assertEquals(WidgetSync.signedOut, WidgetSync.fromData(nothingYet))
+        val streakOff = JSONObject("""{"userStreak":null,"briefingPosts":{"edges":[]}}""")
+        assertEquals(WidgetSync.signedOut.copy(isStreakOff = true), WidgetSync.fromData(streakOff))
     }
 
     @Test
@@ -164,6 +166,14 @@ class WidgetTest {
     }
 
     @Test
+    fun `a member without streaks is not sent to the app for one`() {
+        WidgetSync.publish(context, WidgetSync.signedOut.copy(isStreakOff = true))
+        assertEquals("Reading streaks are off", show(StreakWidget(), 160f, 160f).text(R.id.message))
+        WidgetSync.publish(context, WidgetSync.signedOut)
+        assertEquals("Open daily.dev to see your streak", show(StreakWidget(), 160f, 160f).text(R.id.message))
+    }
+
+    @Test
     fun `the streak says what today needs`() {
         fun spoken(streak: StreakSnapshot?): String {
             store.streak = streak
@@ -212,6 +222,8 @@ class WidgetTest {
         assertTrue(HappeningNowWidget.isStale(now.minusSeconds(1800), now))
         // The clock was wrong then.
         assertTrue(HappeningNowWidget.isStale(now.plusSeconds(86_400), now))
+        // Opening the app does not wait after a load that failed.
+        assertTrue(HappeningNowWidget.isStale(now, now, Duration.ZERO))
     }
 
     private fun rows(width: Float, height: Float): Int =

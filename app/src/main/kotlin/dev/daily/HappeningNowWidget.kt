@@ -1,11 +1,13 @@
 package dev.daily
 
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.util.Log
 import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
+import androidx.core.content.getSystemService
 import dev.daily.shared.HappeningNow
 import dev.daily.shared.Headline
 import kotlinx.coroutines.CoroutineScope
@@ -21,11 +23,7 @@ import java.time.Instant
 class HappeningNowWidget : DailyWidget() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         super.onUpdate(context, manager, ids)
-        if (!isStale(WidgetStore(context).headlinesLoadedAt, Instant.now())) {
-            return
-        }
-        val load = loading?.takeIf(Job::isActive)
-            ?: scope.launch { refresh(context.applicationContext) }.also { loading = it }
+        val load = refreshIfStale(context) ?: return
         // Null when the system did not send this itself, as in a test.
         val pending = goAsync() ?: return
         scope.launch {
@@ -119,9 +117,32 @@ class HappeningNowWidget : DailyWidget() {
         // OneSignal then gives work would lead to the next load.
         private val fresh: Duration = Duration.ofMinutes(10)
 
+        // The same goes for a load that fails.
+        private val retry: Duration = Duration.ofMinutes(1)
+
         // A load in the future is of a clock that was wrong.
-        fun isStale(loadedAt: Instant, now: Instant): Boolean =
-            loadedAt > now || Duration.between(loadedAt, now) >= fresh
+        fun isStale(loadedAt: Instant, now: Instant, life: Duration = fresh): Boolean =
+            loadedAt > now || Duration.between(loadedAt, now) >= life
+
+        // For the app: whoever opens it has a connection now, which the widget
+        // may not have had just before. On the main thread, as the receivers are.
+        fun refreshIfPlaced(context: Context) {
+            val ids = context.getSystemService<AppWidgetManager>()
+                ?.getAppWidgetIds(ComponentName(context, HappeningNowWidget::class.java))
+            if (ids != null && ids.isNotEmpty()) refreshIfStale(context, retry = Duration.ZERO)
+        }
+
+        // The load under way, or null when there is no need for one.
+        private fun refreshIfStale(context: Context, retry: Duration = this.retry): Job? {
+            loading?.takeIf(Job::isActive)?.let { return it }
+            val store = WidgetStore(context)
+            val now = Instant.now()
+            if (!isStale(store.headlinesLoadedAt, now) || !isStale(store.headlinesTriedAt, now, retry)) {
+                return null
+            }
+            store.headlinesTriedAt = now
+            return scope.launch { refresh(context.applicationContext) }.also { loading = it }
+        }
 
         private suspend fun refresh(context: Context) {
             val headlines = try {

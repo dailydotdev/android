@@ -17,6 +17,10 @@ enum class PushChannel(val id: String, @param:StringRes private val label: Int, 
     BRIEFINGS("briefings", R.string.channel_briefings, NotificationManagerCompat.IMPORTANCE_DEFAULT),
     OTHER("other", R.string.channel_other, NotificationManagerCompat.IMPORTANCE_DEFAULT);
 
+    // The member turned it off.
+    fun isOff(context: Context): Boolean = NotificationManagerCompat.from(context)
+        .getNotificationChannelCompat(id)?.importance == NotificationManagerCompat.IMPORTANCE_NONE
+
     companion object {
         fun create(context: Context) = NotificationManagerCompat.from(context).createNotificationChannelsCompat(
             entries.map {

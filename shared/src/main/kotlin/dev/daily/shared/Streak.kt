@@ -12,6 +12,9 @@ data class StreakSnapshot(
     val lastReadAt: Instant?,
     // The API's DayOfWeek: 0 for Sunday, 1 for Monday.
     val weekStart: Int,
+    // The day the API last gave the count, which then allowed for everything
+    // before it: a break makes it 0, a freeze keeps it.
+    val checkedOn: LocalDate? = null,
 ) {
     enum class State {
         // Read today, or a free weekend day.
@@ -20,19 +23,24 @@ data class StreakSnapshot(
         // Today still needs a post.
         DUE,
 
-        // A weekday passed since the app last looked, so the count may be
-        // wrong: a break, a freeze or reading elsewhere are all possible.
+        // A weekday passed since then without a post that the app knows of, so
+        // the count may be wrong: a break, a freeze or reading elsewhere are
+        // all possible.
         UNKNOWN,
     }
 
     fun stateAt(now: Instant, zone: ZoneId = ZoneId.systemDefault()): State {
-        val lastRead = lastReadAt?.atZone(zone)?.toLocalDate()
-            ?: return if (current > 0) State.UNKNOWN else State.DUE
         val today = now.atZone(zone).toLocalDate()
-        if (lastRead >= today) {
+        val lastRead = lastReadAt?.atZone(zone)?.toLocalDate()
+        if (lastRead != null && lastRead >= today) {
             return State.SAFE
         }
-        var day = lastRead.plusDays(1)
+        // Nothing to lose: only a new post changes it.
+        if (current == 0) {
+            return if (isWeekend(today)) State.SAFE else State.DUE
+        }
+        val lastKnown = listOfNotNull(lastRead, checkedOn?.minusDays(1)).maxOrNull() ?: return State.UNKNOWN
+        var day = lastKnown.plusDays(1)
         while (day < today) {
             if (!isWeekend(day)) {
                 return State.UNKNOWN
@@ -53,12 +61,14 @@ data class StreakSnapshot(
 
     fun toJson(): JSONObject = JSONObject()
         .put("current", current).put("lastReadAt", lastReadAt?.toString()).put("weekStart", weekStart)
+        .put("checkedOn", checkedOn?.toString())
 
     companion object {
         fun fromJson(json: JSONObject) = StreakSnapshot(
             current = json.int("current") ?: 0,
             lastReadAt = json.date("lastReadAt"),
             weekStart = json.int("weekStart") ?: 1,
+            checkedOn = json.text("checkedOn")?.let(LocalDate::parse),
         )
     }
 }

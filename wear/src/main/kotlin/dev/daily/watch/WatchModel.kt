@@ -70,8 +70,15 @@ class WatchModel(
     }
 
     fun refresh() {
-        scope.launch { askPhone() }
+        scope.launch { askPhone(isWaiting = true) }
         scope.launch { refresh(0) }
+    }
+
+    // For the tile and the complication, which have to answer in time. The
+    // refresh goes on after that: a blocked socket does not notice that it was
+    // cancelled, and would hold up the answer.
+    suspend fun refreshForGlance() {
+        withTimeoutOrNull(GLANCE_TIMEOUT_MS) { scope.launch { refresh(GLANCE_LIFETIME_MS) }.join() }
     }
 
     // Whoever asks during a refresh waits for that one, and has its result.
@@ -108,16 +115,21 @@ class WatchModel(
         }
     }
 
-    private suspend fun askPhone() {
+    // `isWaiting` is a member who asked for something new.
+    private suspend fun askPhone(isWaiting: Boolean = false) {
         if (snapshot == null) {
             phone.snapshot()?.let(::receive)
         }
         // Raising the wrist opens the app again, over and over.
-        if (abs(now() - askedAt) < ASK_LIFETIME_MS && snapshot != null) {
+        if (!isWaiting && abs(now() - askedAt) < ASK_LIFETIME_MS && snapshot != null) {
             return
         }
-        askedAt = now()
-        phone.ask(if (snapshot == null) WatchLayer.REFRESH_ALL else WatchLayer.REFRESH)
+        val request = when {
+            snapshot == null -> WatchLayer.REFRESH_ALL
+            isWaiting -> WatchLayer.REFRESH_NOW
+            else -> WatchLayer.REFRESH
+        }
+        if (phone.ask(request)) askedAt = now()
     }
 
     fun receive(new: WatchSnapshot) {
@@ -138,6 +150,16 @@ class WatchModel(
         if (new.streak != old?.streak || new.isSignedIn != old?.isSignedIn) {
             update(StreakComplication::class.java)
         }
+    }
+
+    // The phone app is gone, and what it sent with it. The next time the watch
+    // app opens it asks for everything, in case there is one again.
+    fun forgetMember() {
+        snapshot = null
+        store.snapshot = null
+        keepSaved(emptyList())
+        speaker.stopPersonal()
+        update(StreakComplication::class.java)
     }
 
     private fun update(complication: Class<*>) = ComplicationDataSourceUpdateRequester
@@ -171,7 +193,8 @@ class WatchModel(
         store.readIds = store.readIds + post.id
     }
 
-    suspend fun openOnPhone(post: WatchPost): Boolean = phone.open(post.url)
+    // `key` is a slug or an id.
+    suspend fun openOnPhone(key: String): Boolean = phone.open(WatchPost.url(key))
 
     // `key` is a slug or an id. A headline knows its post by a better title.
     fun knownPost(key: String): WatchPost? =
@@ -206,7 +229,7 @@ class WatchModel(
         private const val ASK_PAUSE_MS = 500L
 
         // The tile and the complication ask every half hour, on their own.
-        const val GLANCE_LIFETIME_MS = 20 * 60 * 1000L
-        const val GLANCE_TIMEOUT_MS = 8_000L
+        private const val GLANCE_LIFETIME_MS = 20 * 60 * 1000L
+        private const val GLANCE_TIMEOUT_MS = 8_000L
     }
 }

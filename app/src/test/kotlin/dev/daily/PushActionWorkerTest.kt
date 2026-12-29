@@ -24,6 +24,7 @@ import mockwebserver3.MockWebServer
 import mockwebserver3.SocketEffect
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -95,6 +96,46 @@ class PushActionWorkerTest {
         val answered = tap(PushAction.REPLY, PushCategory.MESSAGE, "My answer").copy(tappedAt = 1)
         runBlocking { TestListenableWorkerBuilder<PushActionWorker>(context, answered.data()).build().doWork() }
         assertTrue(manager.activeNotifications.any { it.id == 7 })
+    }
+
+    @Test
+    fun `the same push shown anew is still the answered one`() {
+        fun show(pushId: String) = manager.notify(
+            7,
+            Notification.Builder(context, PushChannel.OTHER.id)
+                .addExtras(Bundle().apply { putString(PushNotification.PUSH_ID, pushId) }).build(),
+        )
+        // Posted after the tap, all of them.
+        val tapped = tap(PushAction.UPVOTE, PushCategory.COMMENT).copy(tappedAt = 1, pushId = "a")
+        show("a")
+        assertFalse(Push.isReplaced(context, tapped))
+        assertTrue(Push.isShowing(context, 7, "a"))
+        show("b")
+        assertTrue(Push.isReplaced(context, tapped))
+        assertFalse(Push.isShowing(context, 7, "a"))
+    }
+
+    @Test
+    fun `a locked phone says so, and keeps a button that can be used later`() {
+        val upvote = tap(PushAction.UPVOTE, PushCategory.COMMENT).copy(isLocked = true)
+        manager.notify(7, Notification())
+        runBlocking { TestListenableWorkerBuilder<PushActionWorker>(context, upvote.data()).build().doWork() }
+        assertTrue(manager.activeNotifications.any { it.id == 7 })
+        assertEquals("Unlock your phone, then try again.", manager.activeNotifications.single { it.id != 7 }.notification.text())
+        manager.cancelAll()
+
+        val reply = run(tap(PushAction.REPLY, PushCategory.COMMENT, "My answer").copy(isLocked = true), attempt = 0)
+        assertEquals("\"My answer\"\nUnlock your phone, then try again.", reply.text())
+    }
+
+    @Test
+    fun `text that is known to be out is not reported as lost`() {
+        val sent = tap(PushAction.REPLY, PushCategory.COMMENT, "My answer")
+        manager.notify(7, Notification())
+        val worker = TestListenableWorkerBuilder<PushActionWorker>(context, sent.data(), runAttemptCount = 1).build()
+        Prefs(context).sentWork = worker.id.toString()
+        runBlocking { worker.doWork() }
+        assertTrue(manager.activeNotifications.isEmpty())
     }
 
     @Test

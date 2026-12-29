@@ -3,7 +3,6 @@ package dev.daily.shared
 import android.content.Context
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,13 +49,14 @@ class SaveQueueTest {
     fun `one that comes in during a request is not lost`() = runBlocking {
         queue.add("u1", "p1")
         val sent = mutableListOf<String>()
-        val hasSent = queue.drain("u1") {
+        val drained = queue.drain("u1") {
             if (sent.isEmpty()) queue.add("u1", "p2")
             sent += it
         }
         assertEquals(listOf("p1", "p2"), sent)
-        assertTrue(hasSent)
-        assertFalse(queue.drain("u1") { })
+        assertEquals(sent, drained)
+        assertEquals(emptyList<String>(), queue.drain("u1") { })
+        assertTrue(queue.isEmpty)
     }
 
     @Test

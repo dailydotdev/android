@@ -7,6 +7,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 
 // December 2026: the 4th is a Friday, the 6th a Sunday, the 7th a Monday.
@@ -27,6 +28,21 @@ class StreakTest {
     @Test
     fun `a skipped weekday is not known`() {
         assertEquals(State.UNKNOWN, state(day(7), day(9)))
+    }
+
+    @Test
+    fun `a count the API gave since allows for the days before it`() {
+        fun checked(on: Int, now: Int) = StreakSnapshot(5, day(7), 1, LocalDate.of(2026, 12, on)).stateAt(day(now), ZoneOffset.UTC)
+        // Kept by a freeze, and the day of the check itself still needs a post.
+        assertEquals(State.DUE, checked(on = 9, now = 9))
+        assertEquals(State.UNKNOWN, checked(on = 9, now = 10))
+        assertEquals(State.UNKNOWN, checked(on = 7, now = 9))
+    }
+
+    @Test
+    fun `a streak that is known to be broken needs a post`() {
+        assertEquals(State.DUE, state(day(7), day(9), current = 0))
+        assertEquals(State.SAFE, state(day(7), day(12), current = 0))
     }
 
     @Test
@@ -51,7 +67,8 @@ class StreakTest {
 
     @Test
     fun `it survives being written down`() {
-        val streak = StreakSnapshot(3, day(9), 0)
+        val streak = StreakSnapshot(3, day(9), 0, LocalDate.of(2026, 12, 9))
+        assertEquals(null, StreakSnapshot.fromJson(streak.copy(checkedOn = null).toJson()).checkedOn)
         assertEquals(streak, StreakSnapshot.fromJson(streak.toJson()))
         assertEquals(streak.copy(lastReadAt = null), StreakSnapshot.fromJson(streak.copy(lastReadAt = null).toJson()))
     }

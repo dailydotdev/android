@@ -236,6 +236,7 @@ class LauncherActivity : ComponentActivity() {
             }
         }
         isTabOpen = false
+        HappeningNowWidget.refreshIfPlaced(this)
     }
 
     override fun onPause() {
@@ -543,6 +544,8 @@ class LauncherActivity : ComponentActivity() {
             if (!didShellFail) {
                 showOffline(false)
                 memberSync.run()
+                // Again after a load that failed: the connection may be back.
+                HappeningNowWidget.refreshIfPlaced(this@LauncherActivity)
             }
         }
 
@@ -704,12 +707,15 @@ class LauncherActivity : ComponentActivity() {
                 if (payload == true) prefs.migrationAttemptsLeft = 0
             }
             "push-state" -> dispatch("push-state", Push.isOn(prefs))
-            "push-user-id" -> (payload as? String)?.let {
+            // A page starts with who was there last, and may say so after they
+            // signed out.
+            "push-user-id" -> (payload as? String)?.takeIf { ReaderApi.hasSession() }?.let {
                 // Signed in, whichever way: nothing left to bring over.
                 prefs.migrationAttemptsLeft = 0
                 if (prefs.memberId != it) {
                     (application as DailyApplication).forgetMember()
                     prefs.memberId = it
+                    memberSync.run()
                 }
                 Push.identify(it, prefs, report)
             }

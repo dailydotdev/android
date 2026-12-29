@@ -37,7 +37,8 @@ class ShareActivity : ComponentActivity() {
         sheet = ShareSheet(this, ::finish)
         val root = FrameLayout(this).apply {
             addView(sheet, ShareSheet.layoutParams(context))
-            setOnClickListener { finish() }
+            // A stray tap must not hide how the save went.
+            setOnClickListener { if (model.step.value != Step.Saving) finish() }
             // For a finger only: the sheet has a close button.
             isFocusable = false
             importantForAccessibility = FrameLayout.IMPORTANT_FOR_ACCESSIBILITY_NO

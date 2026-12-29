@@ -50,7 +50,7 @@ adb shell "am start -n dev.daily/.ShareActivity -a android.intent.action.SEND -t
 
 ## Briefings out loud
 
-`BriefPlayer.kt` reads a briefing with the phone's text-to-speech engine (`Speech.kt`), and goes on with the phone locked (`BriefService.kt`). Android's speech can't be paused, so each passage is written to a sound file first and played from there. The page only gets its Listen button on a phone with an engine.
+`BriefPlayer.kt` reads a briefing with the phone's text-to-speech engine (`Speech.kt`), and goes on with the phone locked (`BriefService.kt`). Android's speech can't be paused, so each passage is written to a sound file first and played from there. The page only gets its Listen button on a phone with an engine. Before Android 10 the phone can't tell the language of a text, and reads everything as English.
 
 To try it on a debug build without a briefing, open the app and run:
 
@@ -122,6 +122,8 @@ To run it, start a Wear OS emulator (API 36), then:
 ./gradlew :wear:installDebug
 ```
 
+With a phone connected too, name the device (`ANDROID_SERIAL=<device>`): the two apps share an id, so each replaces the other wherever it is installed.
+
 A debug build can do without a phone:
 
 ```
@@ -134,7 +136,7 @@ With a phone, both apps have to be signed with the same key, or they do not see 
 
 - **Google sign-in**: an Android OAuth client for `dev.daily` with the SHA-1 of every key the app is signed with (Play App Signing, upload, debug), in the Google Cloud project of `GOOGLE_SERVER_CLIENT_ID`. Without it Google falls back to the browser.
 - **Push**: Firebase (FCM v1) credentials for Android on the OneSignal app `ONESIGNAL_APP_ID`. iOS uses the same app.
-- **Briefings out loud**: Play Console asks what the `mediaPlayback` foreground service is for (App content, Foreground service permissions).
+- **Briefings out loud**: Play Console asks what the `mediaPlayback` foreground service of both apps is for (App content, Foreground service permissions).
 - **Links**: the Play App Signing fingerprint in https://daily.dev/.well-known/assetlinks.json.
 
 ## Is a version healthy?
@@ -162,6 +164,8 @@ dailyKeystorePassword=
 dailyKeyAlias=
 dailyKeyPassword=
 ```
+
+A bundle does not build without the key, or without the real `google-services.json`.
 
 Raise `dailyVersion` in `gradle.properties`, then (this also sends Crashlytics the file that makes crash reports readable):
 

@@ -2,11 +2,14 @@ package dev.daily
 
 import android.app.Application
 import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.ShortcutManager
 import android.graphics.Bitmap
 import androidx.core.app.NotificationCompat
+import androidx.core.content.getSystemService
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.test.core.app.ApplicationProvider
 import dev.daily.shared.PushAction
@@ -120,6 +123,16 @@ class PushNotificationTest {
         assertEquals("other", channel("user_follow", PushCategory.FOLLOWER))
         assertEquals("other", channel("something_new"))
         assertEquals("fcm_fallback_notification_channel", channel(null))
+    }
+
+    @Test
+    fun `a channel the member turned off is known`() {
+        PushChannel.create(context)
+        assertFalse(PushChannel.COMMENTS.isOff(context))
+        val manager = context.getSystemService<NotificationManager>()!!
+        manager.deleteNotificationChannel("comments")
+        manager.createNotificationChannel(NotificationChannel("comments", "Comments", NotificationManager.IMPORTANCE_NONE))
+        assertTrue(PushChannel.COMMENTS.isOff(context))
     }
 
     @Test

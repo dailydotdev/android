@@ -50,6 +50,7 @@
     <string name="widget_streak_safe">You\'re set for today</string>
     <string name="widget_streak_due">Read a post today</string>
     <string name="widget_streak_unknown">Open daily.dev to update</string>
+    <string name="widget_streak_off">Reading streaks are off</string>
     <string name="widget_streak_empty">Open daily.dev to see your streak</string>
     <!-- Read out by TalkBack, with the message that is on the widget. -->
     <string name="widget_streak_spoken_unknown">Reading streak. %1$s</string>
@@ -102,6 +103,7 @@
     <string name="push_comment_uncertain">Your comment may not have been posted</string>
     <string name="push_action_failed">%s didn\'t go through</string>
     <string name="push_check">Tap to check in the app.</string>
+    <string name="push_unlock">Unlock your phone, then try again.</string>
     <string name="push_log_in">Tap to log in and try again.</string>
 
     <!-- What the member may call a page when asking the assistant for it. -->

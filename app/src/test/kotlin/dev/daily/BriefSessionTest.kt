@@ -58,8 +58,15 @@ class BriefSessionTest {
 
     // The player works on a thread of its own, which has to keep up.
     private fun settle(ms: Long = 200) = repeat((ms / STEP_MS).toInt()) {
-        Thread.sleep(5)
+        // Longer where only a few steps are left to catch up in.
+        Thread.sleep(if (ms > 1_000) 5 else 50)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(STEP_MS))
+    }
+
+    // However busy the machine is.
+    private fun settleUntil(isDone: () -> Boolean) {
+        val end = System.currentTimeMillis() + 20_000
+        while (!isDone() && System.currentTimeMillis() < end) settle(STEP_MS)
     }
 
     private fun passage(name: String): File {
@@ -114,7 +121,7 @@ class BriefSessionTest {
         session.add(passage("1.wav"))
         player.seekToNext()
         session.complete()
-        settle()
+        settleUntil { ended > 0 }
 
         assertEquals(1, ended)
         assertEquals(0, failed)
@@ -123,12 +130,12 @@ class BriefSessionTest {
     @Test
     fun `it waits at the end of a passage for the next one`() {
         session.add(passage("1.wav"))
-        settle(3_000)
+        settleUntil { player.currentMediaItemIndex == 1 && player.playbackState == Player.STATE_BUFFERING }
         assertEquals(Player.STATE_BUFFERING, player.playbackState)
         assertEquals(0, ended)
 
         session.add(passage("2.wav"))
-        settle(500)
+        settleUntil { player.playbackState == Player.STATE_READY }
         assertEquals(1, player.currentMediaItemIndex)
         assertEquals(Player.STATE_READY, player.playbackState)
 
