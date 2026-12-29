@@ -208,6 +208,8 @@ class LauncherActivity : ComponentActivity() {
         shell.onPause()
         reading.onPause()
         android.webkit.CookieManager.getInstance().flush()
+        // A session that ended by itself does not load the page anew.
+        Push.forgetIfSignedOut()
         super.onPause()
     }
 
@@ -483,6 +485,8 @@ class LauncherActivity : ComponentActivity() {
             isDrawn = true
             if (!didShellFail) {
                 showOffline(false)
+                // Signing out by hand loads the page anew.
+                Push.forgetIfSignedOut()
             }
         }
 
@@ -644,7 +648,8 @@ class LauncherActivity : ComponentActivity() {
                 if (payload == true) prefs.migrationAttemptsLeft = 0
             }
             "push-state" -> dispatch("push-state", Push.isOn(prefs))
-            "push-user-id" -> (payload as? String)?.let {
+            // A page remembers who was there before it hears that they left.
+            "push-user-id" -> (payload as? String)?.takeIf { Session.isSignedIn() }?.let {
                 // Signed in, whichever way: nothing left to bring over.
                 prefs.migrationAttemptsLeft = 0
                 Push.identify(it, prefs, report)
