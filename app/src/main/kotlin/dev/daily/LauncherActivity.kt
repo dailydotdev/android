@@ -2,6 +2,7 @@ package dev.daily
 
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -61,6 +62,8 @@ import org.json.JSONObject
 class LauncherActivity : ComponentActivity() {
     private val prefs get() = (application as DailyApplication).prefs
     val report get() = (application as DailyApplication).report
+    private val memberSync get() = (application as DailyApplication).memberSync
+    private val brief get() = (application as DailyApplication).brief
     private val handoff by lazy { Handoff(prefs) }
     private val nativeAuth by lazy { NativeAuth(this) }
     private val files by lazy { FileSaver(applicationContext) }
@@ -94,6 +97,9 @@ class LauncherActivity : ComponentActivity() {
         onShellFailed("timeout")
     }
     private var isAtHomeRoot = false
+
+    // Search was asked for, and opens ready to type in.
+    private var isKeyboardWanted = false
     private var refreshJob: Job? = null
 
     // A sign-in this very page asked for and still waits on.
@@ -137,6 +143,7 @@ class LauncherActivity : ComponentActivity() {
         buildViews()
         setContentView(root)
         addContentView(cover, match())
+        brief.onState = onBriefState
 
         onBackPressedDispatcher.addCallback(this) { goBack() }
 
@@ -202,15 +209,19 @@ class LauncherActivity : ComponentActivity() {
             }
         }
         isTabOpen = false
+        HappeningNowWidget.refreshIfPlaced(this)
     }
 
     override fun onPause() {
         shell.onPause()
         reading.onPause()
         android.webkit.CookieManager.getInstance().flush()
-        // A session that ended by itself does not load the page anew.
-        Push.forgetIfSignedOut()
         super.onPause()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        memberSync.run()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -225,6 +236,8 @@ class LauncherActivity : ComponentActivity() {
         popup?.close()
         reading.close()
         root.removeCallbacks(giveUp)
+        // Goes on playing; another screen may listen by now.
+        if (brief.onState === onBriefState) brief.onState = null
         shell.destroy()
         super.onDestroy()
     }
@@ -355,6 +368,11 @@ class LauncherActivity : ComponentActivity() {
         showOffline(false)
         didShellFail = false
         requested = uri
+        isKeyboardWanted = Links.isReadyToType(uri)
+        if (isKeyboardWanted) {
+            // Without it the page has no focus to give, and says nothing.
+            shell.requestFocus()
+        }
         // A network that is up but answers nothing reports no error for
         // minutes, over an empty page.
         root.removeCallbacks(giveUp)
@@ -485,8 +503,9 @@ class LauncherActivity : ComponentActivity() {
             isDrawn = true
             if (!didShellFail) {
                 showOffline(false)
-                // Signing out by hand loads the page anew.
-                Push.forgetIfSignedOut()
+                memberSync.run()
+                // Again after a load that failed: the connection may be back.
+                HappeningNowWidget.refreshIfPlaced(this@LauncherActivity)
             }
         }
 
@@ -648,15 +667,26 @@ class LauncherActivity : ComponentActivity() {
                 if (payload == true) prefs.migrationAttemptsLeft = 0
             }
             "push-state" -> dispatch("push-state", Push.isOn(prefs))
-            // A page remembers who was there before it hears that they left.
-            "push-user-id" -> (payload as? String)?.takeIf { Session.isSignedIn() }?.let {
+            // A page starts with who was there last, and may say so after they
+            // signed out.
+            "push-user-id" -> (payload as? String)?.takeIf { ReaderApi.hasSession() }?.let {
                 // Signed in, whichever way: nothing left to bring over.
                 prefs.migrationAttemptsLeft = 0
+                if (prefs.memberId != it) {
+                    (application as DailyApplication).forgetMember()
+                    prefs.memberId = it
+                    memberSync.run()
+                }
                 Push.identify(it, prefs, report)
             }
             "push-subscribe" -> lifecycleScope.launch { dispatch("push-subscribe", Push.turnOn(report)) }
             "push-unsubscribe" -> Push.turnOff(prefs)
+            "brief-audio" -> body?.let(brief::handle)
             "page-look" -> body?.let(::onPageLook)
+            "field-focused" -> if (isKeyboardWanted) {
+                isKeyboardWanted = false
+                WindowCompat.getInsetsController(window, shell).show(WindowInsetsCompat.Type.ime())
+            }
             "share" -> body?.let(::share)
             "save-file" -> body?.let(::saveFile)
         }
@@ -674,6 +704,13 @@ class LauncherActivity : ComponentActivity() {
         val json = JSONArray().put(detail ?: JSONObject.NULL).toString()
         runInShell(
             "window.dispatchEvent(new CustomEvent(${JSONObject.quote(event)}, { detail: $json[0] }))",
+        )
+    }
+
+    private val onBriefState = { state: BriefPlayer.State ->
+        dispatch(
+            "brief-audio-state",
+            JSONObject().put("id", state.id ?: JSONObject.NULL).put("isPlaying", state.isPlaying),
         )
     }
 
@@ -740,7 +777,11 @@ class LauncherActivity : ComponentActivity() {
             .putExtra(Intent.EXTRA_TEXT, text.joinToString("\n"))
         body.optString("title").takeIf(String::isNotBlank)
             ?.let { send.putExtra(Intent.EXTRA_TITLE, it).putExtra(Intent.EXTRA_SUBJECT, it) }
-        startActivity(Intent.createChooser(send, null))
+        // It is from daily.dev already.
+        val ourselves = arrayOf(ComponentName(this, ShareActivity::class.java))
+        startActivity(
+            Intent.createChooser(send, null).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, ourselves),
+        )
     }
 
     private fun saveFile(body: JSONObject) {

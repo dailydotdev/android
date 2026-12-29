@@ -1,0 +1,4 @@
+<!-- The gradient of color-night is too pale for a light background. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="@color/cabbage" />
+</selector>

@@ -11,6 +11,118 @@
     <string name="saved_to_downloads">Saved to Downloads</string>
     <string name="save_failed">Could not save the file</string>
     <string name="refreshing">Refreshing</string>
+    <string name="speech_no_engine">Your phone\'s text-to-speech isn\'t working. Check it in the phone\'s settings.</string>
+    <string name="speech_no_voice">Your phone has no voice for this language. Add one in its text-to-speech settings.</string>
+    <string name="speech_failed">Could not read the briefing out loud</string>
+
+    <string name="happening_now">Happening Now</string>
+    <string name="search">Search</string>
+    <string name="bookmarks">Bookmarks</string>
+    <string name="new_post">New post</string>
+    <string name="briefing">Briefing</string>
+    <string name="tile_search">Search daily.dev</string>
+
+    <string name="share_title">Share to daily.dev</string>
+    <string name="share_save">Save to bookmarks</string>
+    <string name="share_post">Post to a squad</string>
+    <string name="share_only_known">Only links that are already on daily.dev can be bookmarked.</string>
+    <string name="share_saving">Saving to bookmarks</string>
+    <string name="share_saved">Bookmarked</string>
+    <string name="share_saved_message">The link you shared is in your bookmarks.</string>
+    <string name="share_view_bookmarks">View bookmarks</string>
+    <string name="share_done">Done</string>
+    <string name="share_unknown">Not on daily.dev yet</string>
+    <string name="share_unknown_message">You can only bookmark links that are on daily.dev. Want to post this one to a squad?</string>
+    <string name="share_post_it">Post it</string>
+    <string name="share_not_now">Not now</string>
+    <string name="share_signed_out">Log in to save this link</string>
+    <string name="share_signed_out_message">Log in to daily.dev, then share the link again.</string>
+    <string name="share_open_app">Open daily.dev</string>
+    <string name="share_unreachable">Can\'t reach daily.dev</string>
+    <string name="share_no_link">There\'s no link here to share.</string>
+    <!-- When the sheet was closed before the save was done. -->
+    <string name="share_not_saved">Your link wasn\'t bookmarked. Share it again to see why.</string>
+
+    <string name="widget_happening_now_description">The headlines developers are talking about.</string>
+    <string name="widget_happening_now_empty">Open daily.dev for the latest headlines</string>
+    <string name="streak">Reading streak</string>
+    <string name="widget_streak_description">Your streak, and whether today still needs a post.</string>
+    <string name="widget_streak_safe">You\'re set for today</string>
+    <string name="widget_streak_due">Read a post today</string>
+    <string name="widget_streak_unknown">Open daily.dev to update</string>
+    <string name="widget_streak_off">Reading streaks are off</string>
+    <string name="widget_streak_empty">Open daily.dev to see your streak</string>
+    <!-- Read out by TalkBack, with the message that is on the widget. -->
+    <string name="widget_streak_spoken_unknown">Reading streak. %1$s</string>
+    <plurals name="widget_streak_spoken">
+        <item quantity="one">Reading streak, %1$d day. %2$s</item>
+        <item quantity="other">Reading streak, %1$d days. %2$s</item>
+    </plurals>
+    <string name="widget_briefing_description">Your latest briefing, one tap away.</string>
+    <string name="widget_briefing_ready">Your briefing is ready</string>
+    <string name="widget_briefing_empty">Open daily.dev for your briefing</string>
+
+    <!-- What the widget picker shows. -->
+    <string name="widget_sample_headline_1">The stories developers are talking about right now</string>
+    <string name="widget_sample_headline_2">New releases, outages and security news as they break</string>
+    <string name="widget_sample_time_1" translatable="false">9:41</string>
+    <string name="widget_sample_time_2" translatable="false">9:26</string>
+    <string name="widget_sample_streak" translatable="false">12</string>
+    <string name="widget_sample_date">Dec 28</string>
+
+    <!-- The kinds of notification in the system's settings. -->
+    <string name="channel_messages">Direct messages</string>
+    <string name="channel_comments">Comments and mentions</string>
+    <string name="channel_posts">Posts</string>
+    <string name="channel_reminders">Reminders</string>
+    <string name="channel_briefings">Briefings</string>
+    <string name="channel_player">Briefing player</string>
+    <string name="channel_other">Other updates</string>
+
+    <!-- Buttons on a push. -->
+    <string name="push_reply">Reply</string>
+    <string name="push_comment">Comment</string>
+    <string name="push_accept">Accept</string>
+    <string name="push_decline">Decline</string>
+    <string name="push_upvote">Upvote</string>
+    <string name="push_bookmark">Bookmark</string>
+    <string name="push_remind_in_an_hour">Remind me in 1 hour</string>
+    <string name="push_remind_tomorrow">Remind me tomorrow</string>
+    <string name="push_follow_back">Follow back</string>
+    <string name="push_listen">Listen</string>
+    <!-- On the watch only. -->
+    <string name="push_open_on_watch">Open on watch</string>
+    <string name="push_write_reply">Write a reply</string>
+    <string name="push_add_comment">Add a comment</string>
+    <string name="push_you">You</string>
+
+    <!-- When a button did not do its work. -->
+    <string name="push_reply_failed">Your reply wasn\'t sent</string>
+    <string name="push_reply_uncertain">Your reply may not have been sent</string>
+    <string name="push_comment_failed">Your comment wasn\'t posted</string>
+    <string name="push_comment_uncertain">Your comment may not have been posted</string>
+    <string name="push_action_failed">%s didn\'t go through</string>
+    <string name="push_check">Tap to check in the app.</string>
+    <string name="push_unlock">Unlock your phone, then try again.</string>
+    <string name="push_log_in">Tap to log in and try again.</string>
+
+    <!-- What the member may call a page when asking the assistant for it. -->
+    <string-array name="happening_now_names">
+        <item>Happening Now</item>
+        <item>headlines</item>
+        <item>news</item>
+    </string-array>
+    <string-array name="search_names">
+        <item>search</item>
+    </string-array>
+    <string-array name="bookmarks_names">
+        <item>bookmarks</item>
+        <item>saved posts</item>
+    </string-array>
+    <string-array name="new_post_names">
+        <item>new post</item>
+        <item>create post</item>
+    </string-array>
 
     <!-- Ties the app to the site, see packages/webapp/public/.well-known/assetlinks.json in apps. -->
     <string name="assetStatements">

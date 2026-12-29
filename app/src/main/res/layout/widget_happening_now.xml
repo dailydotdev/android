@@ -1,0 +1,23 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:paddingVertical="@dimen/widget_padding"
+    tools:ignore="UseCompatTextViewDrawableXml">
+
+    <TextView
+        style="@style/WidgetTitle"
+        android:drawableStart="@drawable/ic_widget_happening_now"
+        android:drawableTint="@color/cabbage"
+        android:paddingHorizontal="@dimen/widget_padding_side"
+        android:text="@string/happening_now" />
+
+    <LinearLayout
+        android:id="@+id/headlines"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+</LinearLayout>

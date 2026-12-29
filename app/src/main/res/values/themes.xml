@@ -11,4 +11,13 @@
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
         <item name="postSplashScreenTheme">@style/Theme.Daily</item>
     </style>
+
+    <!-- Clear and dimmed, for a sheet over the app behind it. Its colors come
+         from the sheet, and it slides in by itself. -->
+    <style name="Theme.Daily.Share">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation</item>
+    </style>
 </resources>
