@@ -73,6 +73,17 @@ Android checks that `daily.dev` links are ours by the signing key, so on a debug
 adb shell pm set-app-links --package dev.daily 1 daily.dev
 ```
 
+## Moving to a new phone
+
+Google Play requires that a member who moves to a new phone is signed in there without a tap (Restore Credentials). While the member is signed in, `RestoreKey.kt` makes a key, which Google Play services takes to the next phone, with the backup or directly. On the first start there, before the first page, the app has the key sign a challenge of the API and gets a session of its own for it (`src/common/restoreKey.ts` in `daily-api`).
+
+- A key ends with the session it was made in: signing out on the old phone before opening the app on the new one means signing in by hand.
+- It works although `allowBackup` is off. The marker that a key was made here is in `noBackupFilesDir`, so that it never moves along.
+- Android 9 and later, with Google Play services.
+- The API only trusts the app as Google Play signs it. For a debug build, set `RESTORE_KEY_ORIGINS` of a local API to `android:apk-key-hash:` and the unpadded base64url SHA-256 of the debug certificate.
+
+To test it on one emulator with Google Play and a screen lock: sign in on a debug build, use Backup App Data in Android Studio with the type Device to Device, reinstall the app, then Restore App Data.
+
 ## Widgets
 
 Happening Now, Reading streak and Briefing (`DailyWidget.kt` and the three next to it) draw what `WidgetStore` has. The headlines need no session, so that widget loads them by itself every 30 minutes. The streak and the briefing come from `WidgetSync`, when a page opens and when the app is left; signing out clears them.
@@ -137,6 +148,7 @@ With a phone, both apps have to be signed with the same key, or they do not see 
 - `page_crashed` (`view`): the web view died under the app.
 - `handoff` (`purpose`, `outcome`): `update` is the move from the old app. `opened` should end in `signed_in` or `signed_out`; `closed`, `failed` and `refused` are members who had to sign in again.
 - `sign_in_failed` (`code`, `reason`): Google sign-in on the phone, also when the browser then took over.
+- `restore_key` (`outcome`, `reason`): `created` on a phone with a member, and `signed_in` on their next one. `refused` had signed out on the old phone; `failed` tries again on the next start or Retry.
 - `push_moved` and `push_on` (`allowed`): who kept push after the update, and who turned it on.
 - `bridge_missing` (`webview`): the phone's WebView is too old for the native features.
 
