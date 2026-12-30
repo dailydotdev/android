@@ -120,6 +120,30 @@ class HandoffTest {
     }
 
     @Test
+    fun `a page that strayed into the app goes back to the browser once`() {
+        val start = handoff.begin(Handoff.Purpose.SignIn("github"), "company")
+        val strayed = Handoff.returning(start).buildUpon().appendQueryParameter("done", "1").build()
+
+        val again = handoff.resume(strayed)!!
+        assertEquals("$start&done=1", again.toString())
+        assertNull(handoff.resume(strayed))
+
+        assertEquals("abc", handoff.finish(back("code=abc"))!!.code)
+    }
+
+    @Test
+    fun `a page of another request does not go back to the browser`() {
+        val old = handoff.begin(Handoff.Purpose.SignIn("github"))
+        handoff.begin(Handoff.Purpose.SignIn("github"))
+        assertNull(handoff.resume(old))
+
+        val current = handoff.begin(Handoff.Purpose.SignIn("github"))
+        assertNull(handoff.resume(current.buildUpon().authority("evil.com").build()))
+        handoff.cancel()
+        assertNull(handoff.resume(current))
+    }
+
+    @Test
     fun `every request has a verifier of its own`() {
         handoff.begin(Handoff.Purpose.Migration)
         val first = handoff.finish(back("code=a"))!!.verifier
