@@ -64,7 +64,7 @@ adb shell pm set-app-links --package dev.daily 1 daily.dev
 - **Crashes and freezes**: Crashlytics, and Android vitals in Play Console.
 - `page_shown` (`ms`) and `page_failed` (`reason`, `online`): whether the app got to a page, and how fast.
 - `page_crashed` (`view`): the web view died under the app.
-- `handoff` (`purpose`, `outcome`): `update` is the move from the old app. `opened` should end in `signed_in` or `signed_out`; `closed`, `failed` and `refused` are members who had to sign in again.
+- `handoff` (`purpose`, `outcome`): `update` is the move from the old app. `opened` should end in `signed_in` or `signed_out`; `closed`, `failed` and `refused` are members who had to sign in again. `resumed` is Android opening the browser's page in the app, which sends it back to the browser.
 - `sign_in_failed` (`code`, `reason`): Google sign-in on the phone, also when the browser then took over.
 - `push_moved` and `push_on` (`allowed`): who kept push after the update, and who turned it on.
 - `bridge_missing` (`webview`): the phone's WebView is too old for the native features.
