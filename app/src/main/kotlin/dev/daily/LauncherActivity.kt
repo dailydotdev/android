@@ -17,6 +17,7 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient.FileChooserParams
@@ -50,6 +51,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -137,6 +139,9 @@ class LauncherActivity : ComponentActivity() {
     }
     private var plainTab: (() -> Unit)? = null
     private var pendingSession: JSONObject? = null
+
+    // The browser's half of a sign-in, to go back to once we are in front.
+    private var strayed: Uri? = null
     private var redeeming: Handoff.Purpose? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -196,7 +201,11 @@ class LauncherActivity : ComponentActivity() {
             finishHandoff(link)
             return
         }
-        destination = link
+        val isStray = link != null && handoff.isStart(link)
+        if (isStray && returnToBrowser(link)) {
+            return
+        }
+        destination = link.takeUnless { isStray }
         if (!startMigration()) {
             loadDestination()
         }
@@ -219,6 +228,11 @@ class LauncherActivity : ComponentActivity() {
             finishHandoff(link)
             return
         }
+        if (handoff.isStart(link)) {
+            // Not ours to go on with: onResume ends what was pending.
+            returnToBrowser(link)
+            return
+        }
         popup?.close()
         // The handoff's tab is gone with this link; it is offered again on
         // the next start.
@@ -231,16 +245,15 @@ class LauncherActivity : ComponentActivity() {
         super.onResume()
         shell.onResume()
         reading.onResume()
+        strayed?.let {
+            strayed = null
+            openStrayed(it)
+            return
+        }
         // Back without a link: the browser tab was closed. A link arrives
         // before this, in onNewIntent.
         if (isTabOpen && handoff.isPending) {
-            cancelHandoff("closed")
-            val provider = awaitedProvider
-            if (provider != null) {
-                replySignIn(provider, JSONObject().put("error", "Closed").put("cancelled", true))
-            } else {
-                loadDestination()
-            }
+            endSignIn("closed")
         }
         isTabOpen = false
         HappeningNowWidget.refreshIfPlaced(this)
@@ -249,7 +262,7 @@ class LauncherActivity : ComponentActivity() {
     override fun onPause() {
         shell.onPause()
         reading.onPause()
-        android.webkit.CookieManager.getInstance().flush()
+        CookieManager.getInstance().flush()
         super.onPause()
     }
 
@@ -738,7 +751,11 @@ class LauncherActivity : ComponentActivity() {
             "session-handoff-done" -> redeeming?.let {
                 redeeming = null
                 reportHandoff(it, if (payload == true) "signed_in" else "refused")
-                if (payload == true) prefs.migrationAttemptsLeft = 0
+                if (payload == true) {
+                    prefs.migrationAttemptsLeft = 0
+                    // Kept in memory for a while otherwise, and lost with it.
+                    CookieManager.getInstance().flush()
+                }
             }
             "push-state" -> dispatch("push-state", Push.isOn(prefs))
             // A page starts with who was there last, and may say so after they
@@ -746,6 +763,7 @@ class LauncherActivity : ComponentActivity() {
             "push-user-id" -> (payload as? String)?.takeIf { ReaderApi.hasSession() }?.let {
                 // Signed in, whichever way: nothing left to bring over.
                 prefs.migrationAttemptsLeft = 0
+                CookieManager.getInstance().flush()
                 if (prefs.memberId != it) {
                     (application as DailyApplication).forgetMember()
                     prefs.memberId = it
@@ -953,6 +971,39 @@ class LauncherActivity : ComponentActivity() {
             true
         } catch (_: ActivityNotFoundException) {
             Browser.openTab(this, uri, browserPackage)
+        }
+    }
+
+    // Android may open the browser's page here on the way back from the
+    // provider. This web view knows nothing of that sign-in, so the page can
+    // only finish where it began.
+    private fun returnToBrowser(link: Uri): Boolean {
+        val uri = handoff.resume(link) ?: return false
+        handoff.pendingPurpose?.let { reportHandoff(it, "resumed") }
+        // A tab opened before onResume would count as closed there.
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            openStrayed(uri)
+        } else {
+            strayed = uri
+        }
+        return true
+    }
+
+    private fun openStrayed(uri: Uri) {
+        isTabOpen = openHandoff(uri)
+        if (!isTabOpen) {
+            endSignIn("no_browser")
+        }
+    }
+
+    // Ended without an answer from the browser.
+    private fun endSignIn(outcome: String) {
+        cancelHandoff(outcome)
+        val provider = awaitedProvider
+        if (provider != null) {
+            replySignIn(provider, JSONObject().put("error", "Closed").put("cancelled", true))
+        } else {
+            loadDestination()
         }
     }
 

@@ -64,6 +64,29 @@ class Handoff(
 
     fun isReturn(uri: Uri): Boolean = Config.isShell(uri) && uri.path == RETURN_PATH
 
+    fun isStart(uri: Uri): Boolean = Config.isShell(uri) && uri.path == START_PATH
+
+    // The browser's own page, that Android opened here instead: the way back
+    // from the provider is a link of ours. The address to continue at in the
+    // browser, where the member is signed in by now. Null when it is not the
+    // sign-in we wait for, or came here before: it would only come again.
+    fun resume(uri: Uri): Uri? {
+        val pending = prefs.pendingHandoff?.let(::JSONObject) ?: return null
+        if (!isStart(uri) || !pending.has("provider") || pending.optBoolean("resumed") ||
+            uri.getQueryParameter("challenge") != challengeOf(pending.getString("verifier"))
+        ) {
+            return null
+        }
+        prefs.pendingHandoff = pending.put("resumed", true).toString()
+
+        // Whether the page returns by itself is up to the tab it opens in.
+        return uri.buildUpon().clearQuery().fragment(null).apply {
+            uri.queryParameterNames.filter { it != AUTO }.forEach { name ->
+                appendQueryParameter(name, uri.getQueryParameter(name))
+            }
+        }.build()
+    }
+
     // Null when the app did not ask for it, or asked too long ago: a link
     // made elsewhere can never sign the member in to another account.
     fun finish(uri: Uri): Result? {
@@ -99,12 +122,13 @@ class Handoff(
     companion object {
         const val START_PATH = "/android/handoff"
         const val RETURN_PATH = "/android/session"
+        private const val AUTO = "auto"
         private const val MAX_AGE_MS = 15 * 60 * 1000L
 
         // The page returns by itself in a tab that will catch it, and asks
         // for a tap anywhere else.
         fun returning(start: Uri): Uri =
-            start.buildUpon().appendQueryParameter("auto", "1").build()
+            start.buildUpon().appendQueryParameter(AUTO, "1").build()
 
         fun challengeOf(verifier: String): String = encode(
             MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)),
