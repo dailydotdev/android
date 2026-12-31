@@ -11,7 +11,13 @@ import androidx.core.net.toUri
 import com.onesignal.OneSignal
 import com.onesignal.notifications.INotificationClickEvent
 import com.onesignal.notifications.INotificationClickListener
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 object Push : INotificationClickListener {
@@ -25,56 +31,99 @@ object Push : INotificationClickListener {
     private var skippedLink: String? = null
     private var skippedAt = 0L
     private lateinit var appContext: Context
+    private var report: Report? = null
 
-    fun start(context: Context, prefs: Prefs) {
+    private val queue = Dispatchers.IO.limitedParallelism(1)
+    private val scope = CoroutineScope(SupervisorJob() + queue)
+
+    fun start(context: Context, prefs: Prefs, report: Report) {
+        this.report = report
         appContext = context.applicationContext
         PushChannel.create(context)
         OneSignal.initWithContext(context, BuildConfig.ONESIGNAL_APP_ID)
         // Below Android 13 no one is asked, and OneSignal would subscribe
         // everyone. Off until the member turns it on, or had it on before.
         if (!prefs.hasLaunched) {
-            OneSignal.User.pushSubscription.optOut()
+            prefs.shouldOptOutOfPush = true
         }
-        OneSignal.Notifications.addClickListener(this)
+        inBackground {
+            OneSignal.Notifications.addClickListener(this)
+            if (prefs.shouldOptOutOfPush) {
+                optOut(prefs)
+            }
+        }
+    }
+
+    // OneSignal gets ready on its own thread, and makes whoever needs it wait. On
+    // the main thread it gives up after a few seconds and throws, which a slow
+    // phone gets to. So here instead, one at a time and in the order asked.
+    private fun inBackground(work: suspend () -> Unit) {
+        scope.launch { whenReady(work) }
+    }
+
+    // Null when OneSignal did not get ready here either.
+    private suspend fun <T> whenReady(work: suspend () -> T): T? = withContext(queue) {
+        try {
+            work()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: IllegalStateException) {
+            Log.i(TAG, "OneSignal did not start: ${error.message}")
+            report?.event("push_not_ready", "reason" to error.message)
+            null
+        }
+    }
+
+    private fun optIn(prefs: Prefs) {
+        OneSignal.User.pushSubscription.optIn()
+        prefs.shouldOptOutOfPush = false
+    }
+
+    private fun optOut(prefs: Prefs) {
+        // Tried again on the next start if this one fails.
+        prefs.shouldOptOutOfPush = true
+        OneSignal.User.pushSubscription.optOut()
+        prefs.shouldOptOutOfPush = false
     }
 
     // Push that is still on its way over from the old app counts as on.
-    fun isOn(prefs: Prefs): Boolean = OneSignal.Notifications.permission &&
-        (OneSignal.User.pushSubscription.optedIn || prefs.shouldOptInToPush)
+    suspend fun isOn(prefs: Prefs): Boolean = whenReady {
+        OneSignal.Notifications.permission &&
+            (OneSignal.User.pushSubscription.optedIn || prefs.shouldOptInToPush)
+    } ?: false
 
-    suspend fun turnOn(report: Report): Boolean {
-        if (!OneSignal.Notifications.permission &&
-            !OneSignal.Notifications.requestPermission(fallbackToSettings = true)
-        ) {
-            report.event("push_on", "allowed" to false)
-            return false
+    suspend fun turnOn(prefs: Prefs, report: Report): Boolean = whenReady {
+        val isAllowed = OneSignal.Notifications.permission ||
+            OneSignal.Notifications.requestPermission(fallbackToSettings = true)
+        if (isAllowed) {
+            optIn(prefs)
         }
-        OneSignal.User.pushSubscription.optIn()
-        report.event("push_on", "allowed" to true)
-        return true
-    }
+        report.event("push_on", "allowed" to isAllowed)
+        isAllowed
+    } ?: false
 
-    fun turnOff(prefs: Prefs) {
+    fun turnOff(prefs: Prefs) = inBackground {
         prefs.shouldOptInToPush = false
-        OneSignal.User.pushSubscription.optOut()
+        optOut(prefs)
     }
 
-    fun identify(userId: String, prefs: Prefs, report: Report) {
+    fun identify(userId: String, prefs: Prefs, report: Report) = inBackground {
         OneSignal.login(userId)
         if (prefs.shouldOptInToPush) {
-            prefs.shouldOptInToPush = false
-            report.event("push_moved", "allowed" to OneSignal.Notifications.permission)
-            if (OneSignal.Notifications.permission) {
-                OneSignal.User.pushSubscription.optIn()
+            val isAllowed = OneSignal.Notifications.permission
+            if (isAllowed) {
+                optIn(prefs)
             }
+            prefs.shouldOptInToPush = false
+            report.event("push_moved", "allowed" to isAllowed)
         }
     }
 
     // From now on pushes for the member go to their other devices only. Does
     // nothing when no one is known here.
-    fun forget() = ifStarted { OneSignal.logout() }
+    fun forget() = inBackground { OneSignal.logout() }
 
-    fun clear() = ifStarted { OneSignal.Notifications.clearAllNotifications() }
+    fun clear() = inBackground { OneSignal.Notifications.clearAllNotifications() }
 
     private fun ifStarted(work: () -> Unit) = try {
         work()

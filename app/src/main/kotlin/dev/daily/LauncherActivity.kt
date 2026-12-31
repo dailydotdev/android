@@ -757,7 +757,7 @@ class LauncherActivity : ComponentActivity() {
                     CookieManager.getInstance().flush()
                 }
             }
-            "push-state" -> dispatch("push-state", Push.isOn(prefs))
+            "push-state" -> lifecycleScope.launch { dispatch("push-state", Push.isOn(prefs)) }
             // A page starts with who was there last, and may say so after they
             // signed out.
             "push-user-id" -> (payload as? String)?.takeIf { ReaderApi.hasSession() }?.let {
@@ -771,7 +771,7 @@ class LauncherActivity : ComponentActivity() {
                 }
                 Push.identify(it, prefs, report)
             }
-            "push-subscribe" -> lifecycleScope.launch { dispatch("push-subscribe", Push.turnOn(report)) }
+            "push-subscribe" -> lifecycleScope.launch { dispatch("push-subscribe", Push.turnOn(prefs, report)) }
             "push-unsubscribe" -> Push.turnOff(prefs)
             "brief-audio" -> body?.let(brief::handle)
             "page-look" -> body?.let(::onPageLook)
