@@ -664,7 +664,7 @@ class LauncherActivity : ComponentActivity() {
                     CookieManager.getInstance().flush()
                 }
             }
-            "push-state" -> dispatch("push-state", Push.isOn(prefs))
+            "push-state" -> lifecycleScope.launch { dispatch("push-state", Push.isOn(prefs)) }
             // A page remembers who was there before it hears that they left.
             "push-user-id" -> (payload as? String)?.takeIf { Session.isSignedIn() }?.let {
                 // Signed in, whichever way: nothing left to bring over.
@@ -672,7 +672,7 @@ class LauncherActivity : ComponentActivity() {
                 CookieManager.getInstance().flush()
                 Push.identify(it, prefs, report)
             }
-            "push-subscribe" -> lifecycleScope.launch { dispatch("push-subscribe", Push.turnOn(report)) }
+            "push-subscribe" -> lifecycleScope.launch { dispatch("push-subscribe", Push.turnOn(prefs, report)) }
             "push-unsubscribe" -> Push.turnOff(prefs)
             "page-look" -> body?.let(::onPageLook)
             "share" -> body?.let(::share)

@@ -13,7 +13,7 @@ class DailyApplication : Application() {
         if (BuildConfig.DEBUG) {
             WebView.setWebContentsDebuggingEnabled(true)
         }
-        Push.start(this, prefs)
+        Push.start(this, prefs, report)
         if (!prefs.hasLaunched) {
             // Updated rather than installed: the member's session may still
             // be in the browser the old app ran in.
