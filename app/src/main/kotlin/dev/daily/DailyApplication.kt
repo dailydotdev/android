@@ -30,7 +30,7 @@ class DailyApplication : Application() {
         if (BuildConfig.DEBUG) {
             WebView.setWebContentsDebuggingEnabled(true)
         }
-        Push.start(this, prefs)
+        Push.start(this, prefs, report)
         if (SystemSpeech.deleteFiles(this)) {
             // The app died in the middle of a brief.
             BriefSession.removeNotification(this)

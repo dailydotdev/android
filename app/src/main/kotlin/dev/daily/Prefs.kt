@@ -37,6 +37,11 @@ class Prefs(context: Context) {
         get() = store.getString("sent_work", null)
         set(value) = store.edit(commit = true) { putString("sent_work", value) }
 
+    // Push is to be off, and OneSignal has not been told yet.
+    var shouldOptOutOfPush: Boolean
+        get() = store.getBoolean("should_opt_out_of_push", false)
+        set(value) = store.edit { putBoolean("should_opt_out_of_push", value) }
+
     // Survives the process: signing in can take a while in the browser.
     var pendingHandoff: String?
         get() = store.getString("pending_handoff", null)
