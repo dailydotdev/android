@@ -48,6 +48,9 @@ class ReadingController(
     // web view on the page before it, so the controls work from this one.
     private var lastRequested: Uri? = null
 
+    // The article's process ended while the app was out of view.
+    private var isGone = false
+
     private val density = activity.resources.displayMetrics.density
 
     val isOpen: Boolean get() = article != null
@@ -212,6 +215,7 @@ class ReadingController(
         pageColor = null
         lastRequested = null
         lastTapAt = 0
+        isGone = false
         shell.passthroughBoundary = null
         shell.touchIslands = emptyList()
         shell.setBackgroundColor(activity.shellColor)
@@ -223,7 +227,21 @@ class ReadingController(
     }
 
     fun onResume() {
+        if (isGone) {
+            openAgain()
+        }
         article?.onResume()
+    }
+
+    private fun openAgain() {
+        val again = lastRequested
+        val wasStepped = isStepped
+        close()
+        if (again != null) {
+            open(again)
+            isStepped = wasStepped
+            step()
+        }
     }
 
     private fun sendState() {
@@ -310,15 +328,14 @@ class ReadingController(
         // the app go down with it.
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             if (view === article) {
-                activity.report.event("page_crashed", "view" to "article", "crashed" to detail.didCrash())
-                val again = lastRequested
-                val wasStepped = isStepped
-                close()
-                if (again != null) {
-                    open(again)
-                    isStepped = wasStepped
-                    step()
-                }
+                activity.report.event(
+                    "page_crashed",
+                    "view" to "article",
+                    "crashed" to detail.didCrash(),
+                    "visible" to activity.isInView,
+                )
+                // Out of view it would only be taken again: onResume does it.
+                if (activity.isInView) openAgain() else isGone = true
             }
             return true
         }
