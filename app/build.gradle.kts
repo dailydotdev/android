@@ -18,8 +18,8 @@ android {
         applicationId = "dev.daily"
         minSdk = 26
         targetSdk = 36
-        versionCode = 32
-        versionName = "32"
+        versionCode = 33
+        versionName = "33"
 
         buildConfigField("String", "BASE_URL", "\"https://daily.dev/\"")
         // The site's own client (GOOGLE_CLIENT_ID in daily-api), not the one in
