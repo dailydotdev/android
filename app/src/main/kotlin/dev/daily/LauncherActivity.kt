@@ -97,6 +97,9 @@ class LauncherActivity : ComponentActivity() {
         }
     private var didShellFail = false
     private var requested: Uri? = null
+
+    // The page's process ended, and nothing works in this web view anymore.
+    private var isPageGone = false
     private var loadStartedAt = 0L
     private val giveUp = Runnable {
         shell.stopLoading()
@@ -150,9 +153,7 @@ class LauncherActivity : ComponentActivity() {
         prefs.hasOpened = true
         enableEdgeToEdge()
         shellColor = ContextCompat.getColor(this, R.color.background)
-        buildViews()
-        setContentView(root)
-        addContentView(cover, match())
+        showViews()
         brief.onState = onBriefState
 
         onBackPressedDispatcher.addCallback(this) { goBack() }
@@ -243,8 +244,10 @@ class LauncherActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        shell.onResume()
-        reading.onResume()
+        if (!isPageGone) {
+            shell.onResume()
+            reading.onResume()
+        }
         strayed?.let {
             strayed = null
             openStrayed(it)
@@ -256,6 +259,10 @@ class LauncherActivity : ComponentActivity() {
             endSignIn("closed")
         }
         isTabOpen = false
+        // Unless a link or the end of a sign-in has loaded another by now.
+        if (isPageGone) {
+            load(requested ?: Config.baseUri)
+        }
         HappeningNowWidget.refreshIfPlaced(this)
     }
 
@@ -290,6 +297,28 @@ class LauncherActivity : ComponentActivity() {
     }
 
     // region Views
+
+    private fun showViews() {
+        buildViews()
+        setContentView(root)
+        addContentView(cover, match())
+    }
+
+    // Only the views: a sign-in may be under way, and goes on.
+    private fun replacePage() {
+        isPageGone = false
+        if (shellChrome.isFullscreen) shellChrome.onHideCustomView()
+        popup?.close()
+        reading.close()
+        refreshJob?.cancel()
+        root.removeCallbacks(giveUp)
+        val old = shell
+        showViews()
+        isDrawn = false
+        old.destroy()
+    }
+
+    val isInView get() = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
 
     private fun buildViews() {
         shell = ShellWebView(this)
@@ -439,6 +468,9 @@ class LauncherActivity : ComponentActivity() {
     // region Navigation
 
     private fun load(uri: Uri) {
+        if (isPageGone) {
+            replacePage()
+        }
         showOffline(false)
         didShellFail = false
         requested = uri
@@ -617,8 +649,29 @@ class LauncherActivity : ComponentActivity() {
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-            report.event("page_crashed", "view" to "app", "crashed" to detail.didCrash())
-            recreate()
+            // Nothing is ever loaded behind the notice to update.
+            if (view !== shell || isPageGone || isWebViewTooOld) {
+                return true
+            }
+            report.event(
+                "page_crashed",
+                "view" to "app",
+                "crashed" to detail.didCrash(),
+                "visible" to isInView,
+            )
+            isPageGone = true
+            // It no longer waits for the answer: another page takes it.
+            awaitedProvider = null
+            root.removeCallbacks(giveUp)
+            // Unless it was still on its way to one, a link just opened say.
+            if (loadStartedAt == 0L) {
+                view.url?.toUri()?.takeIf(Config::isShell)?.let { requested = it }
+            }
+            // Android takes the process to free memory. Loaded again out of view,
+            // the page would only be taken again, over and over: onResume does it.
+            if (isInView) {
+                load(requested ?: Config.baseUri)
+            }
             return true
         }
     }
@@ -786,6 +839,10 @@ class LauncherActivity : ComponentActivity() {
 
     // Only to our own pages: an authorization page in the shell hears nothing.
     private fun runInShell(script: String) {
+        // It would start the process again.
+        if (isPageGone) {
+            return
+        }
         if (shell.url?.toUri()?.let(Config::isShell) == true) {
             shell.evaluateJavascript(script, null)
         }
